@@ -30,8 +30,8 @@ static func run_day(state) -> Dictionary:
         var previous: String = str(b["status"])
         if b.get("stopped", false):
             b["status"] = STATUS_STOPPED
-        elif kind == "defense":
-            pass  # defenses act in the crisis step; they keep a full crew
+        elif Crisis.holds_post(kind):
+            pass  # defenses and shelters act in the crisis step; they keep a full crew
         elif int(b.get("health", 1 << 30)) < Crisis.max_health(state, b):
             b["status"] = STATUS_DAMAGED
             b["batches"] = 0
@@ -40,16 +40,17 @@ static func run_day(state) -> Dictionary:
         elif kind == "factory":
             _run_factory(state, b, def, produced, consumed)
         _note_change(state, b, previous)
-        upkeep += upkeep_of(def, str(b["status"]), idle_factor)
+        upkeep += upkeep_of(def, str(b["status"]), idle_factor, Crisis.upkeep_mult(state, b))
     return {"produced": produced, "consumed": consumed, "upkeep_cents": upkeep}
 
 
 ## A paused factory or a depleted mine only keeps a skeleton crew.
-static func upkeep_of(def: Dictionary, status: String, idle_factor: float) -> int:
-    var cost: int = int(def["upkeep_per_day"])
+## `mult` is the invasion's labour discount (see Crisis.upkeep_mult); the idle share applies to the lowered wage.
+static func upkeep_of(def: Dictionary, status: String, idle_factor: float, mult: float = 1.0) -> int:
+    var cost: float = float(def["upkeep_per_day"]) * mult
     if IDLE_STATUSES.has(status):
-        cost = int(round(float(cost) * idle_factor))
-    return cost
+        cost *= idle_factor
+    return int(round(cost))
 
 
 ## What the buildings cost per day in their current state.
@@ -57,7 +58,7 @@ static func current_upkeep(state) -> int:
     var idle_factor: float = float(state.data["balance"]["idle_upkeep_factor"])
     var total: int = 0
     for b in state.buildings:
-        total += upkeep_of(state.data["buildings"][b["type"]], str(b["status"]), idle_factor)
+        total += upkeep_of(state.data["buildings"][b["type"]], str(b["status"]), idle_factor, Crisis.upkeep_mult(state, b))
     return total
 
 

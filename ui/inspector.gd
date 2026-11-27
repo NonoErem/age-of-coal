@@ -89,7 +89,7 @@ func refresh() -> void:
         var status: String = str(b["status"])
         var res_names: Callable = func(ids: Array) -> String: return Style.names_text(ids, res)
         var damaged: bool = Crisis.is_damaged(state, b)
-        if damaged and def["kind"] != "defense":
+        if damaged and not Crisis.holds_post(str(def["kind"])):
             lines.append("Damaged: it does nothing until repaired (%d of %d health)." % [int(b["health"]), Crisis.max_health(state, b)])
             detail_label.add_theme_color_override("font_color", Style.BAD)
         if def["kind"] == "defense":
@@ -105,6 +105,19 @@ func refresh() -> void:
                 _:
                     lines.append("Ready. Nothing in reach.")
             lines.append("Reach %d tiles, %d damage a day, uses %s on each day it fires. Health %d of %d%s." % [int(def["range"]), int(def["damage"]), Style.items_text(def.get("ammo", {}), res), int(b["health"]), Crisis.max_health(state, b), " (keeps firing while damaged)" if damaged else ""])
+        elif def["kind"] == "shelter":
+            match status:
+                "no_supplies":
+                    lines.append("Out of %s! The refugees drift away until it is fed." % Style.names_text(def.get("supplies", {}).keys(), res))
+                    detail_label.add_theme_color_override("font_color", Style.WARN)
+                "stopped":
+                    lines.append("Stopped by you. Nobody is housed.")
+                    detail_label.add_theme_color_override("font_color", Style.SELECT)
+                "sheltering":
+                    lines.append("Housing refugees.")
+                _:
+                    lines.append("Ready. It opens when the creatures land.")
+            lines.append("Reach %d tiles. Eats %s a day. Wages fall %d%% more on defended ground nearby. Health %d of %d%s." % [int(def["range"]), Style.items_text(def.get("supplies", {}), res), int(round(float(def.get("comfort", 0.0)) * 100.0)), int(b["health"]), Crisis.max_health(state, b), " (keeps working while damaged)" if damaged else ""])
         elif damaged:
             pass
         elif def["kind"] == "storage":
@@ -138,7 +151,7 @@ func refresh() -> void:
                     detail_label.add_theme_color_override("font_color", Style.SELECT)
                 _:
                     lines.append("Produces %s a day, times richness" % Style.items_text(def["outputs"], res))
-        if Crisis.announced(state) and def["kind"] != "defense":
+        if Crisis.announced(state) and not Crisis.holds_post(str(def["kind"])):
             var cover: int = Crisis.covered_by(state, x, y).size()
             lines.append("Covered by %d defense%s." % [cover, "" if cover == 1 else "s"] if cover > 0 else "Not covered by any defense.")
         if damaged:
@@ -146,11 +159,18 @@ func refresh() -> void:
             bar.max_value = float(Crisis.max_health(state, b))
             bar.value = float(b["health"])
         var idle: float = float(state.data["balance"]["idle_upkeep_factor"])
-        var upkeep_now: int = Production.upkeep_of(def, status, idle)
+        var upkeep_now: int = Production.upkeep_of(def, status, idle, Crisis.upkeep_mult(state, b))
+        var tail: String = ""
+        if Crisis.landed(state):
+            var li: Dictionary = Crisis.labour_info(state, x, y)
+            var cut: int = int(round(float(li["discount"]) * float(Crisis.labour_cfg(state)["wage_share"]) * 100.0))
+            tail = "\nWorkers: %s." % ("plentiful (protected)" if float(li["safety"]) >= 0.99 else ("some (partly protected)" if float(li["safety"]) > 0.0 else "scarce (exposed)"))
+            if cut > 0:
+                tail += " Wages %d%% down" % int(round(float(li["discount"]) * 100.0)) + (", shelter helps." if float(li["shelter"]) > 0.0 and float(li["safety"]) > 0.0 else ".")
         if upkeep_now != int(def["upkeep_per_day"]):
-            lines.append("Upkeep %s/day (idle rate)" % Style.money(upkeep_now))
+            lines.append("Upkeep %s/day%s" % [Style.money(upkeep_now), (" (idle rate)" if Production.IDLE_STATUSES.has(status) else "") + tail])
         else:
-            lines.append("Upkeep %s/day" % Style.money(upkeep_now))
+            lines.append("Upkeep %s/day%s" % [Style.money(upkeep_now), tail])
         _build_actions(b, def)
     elif dep_id != "":
         var info: Dictionary = state.data["map"]["deposits"][dep_id]
@@ -179,7 +199,7 @@ func refresh() -> void:
         var def2: Dictionary = state.data["buildings"][tool_id]
         var why: String = state.check_placement(tool_id, x, y)
         if why == "":
-            var cost: int = state.build_cost(tool_id, dep_id)
+            var cost: int = state.build_cost(tool_id, dep_id, x, y)
             lines.append("Click to place %s for %s%s" % [str(def2["name"]), Style.money(cost), "" if cost <= state.money_cents else " (not enough cash)"])
         else:
             lines.append("%s cannot go here: %s" % [str(def2["name"]), reason_text(why)])

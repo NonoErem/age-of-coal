@@ -206,10 +206,13 @@ func count_owned(building_id: String) -> int:
 
 
 ## Price of the next building of this type, plus the land cost when built on a deposit.
-func build_cost(building_id: String, deposit_id: String = "") -> int:
+## With a tile (x, y), the invasion's labour discount for that spot is taken off the building itself (not the land).
+func build_cost(building_id: String, deposit_id: String = "", x: int = -1, y: int = -1) -> int:
     var def: Dictionary = data["buildings"][building_id]
     var growth: float = float(data["balance"]["cost_growth_per_owned"])
     var base: float = float(def["build_cost"]) * (1.0 + growth * float(count_owned(building_id)))
+    if x >= 0 and y >= 0:
+        base *= 1.0 - Crisis.build_discount(self, x, y)
     var land: int = 0
     if deposit_id != "":
         land = int(data["map"]["deposits"][deposit_id]["land_cost"])
@@ -247,7 +250,7 @@ func build(building_id: String, x: int, y: int) -> Dictionary:
     if why != "":
         return {"ok": false, "reason": why}
     var dep_id: String = deposit_id_at(x, y)
-    var cost: int = build_cost(building_id, dep_id)
+    var cost: int = build_cost(building_id, dep_id, x, y)
     if cost > money_cents:
         return {"ok": false, "reason": "insufficient_funds", "cost": cost}
     money_cents -= cost
@@ -257,7 +260,7 @@ func build(building_id: String, x: int, y: int) -> Dictionary:
         "stopped": false, "paid": cost,
     }
     b["health"] = Crisis.max_health(self, b)
-    if def_kind(building_id) == "defense":
+    if Crisis.holds_post(def_kind(building_id)):
         b["status"] = Crisis.STATUS_READY
     next_uid += 1
     buildings.append(b)
@@ -320,10 +323,10 @@ func set_building_stopped(uid: int, stopped: bool) -> Dictionary:
     b["stopped"] = stopped
     if stopped:
         b["status"] = Production.STATUS_STOPPED
-    elif Crisis.is_damaged(self, b) and def_kind(b["type"]) != "defense":
+    elif Crisis.is_damaged(self, b) and not Crisis.holds_post(def_kind(b["type"])):
         b["status"] = Crisis.STATUS_DAMAGED
     else:
-        b["status"] = Crisis.STATUS_READY if def_kind(b["type"]) == "defense" else Production.STATUS_BUILT
+        b["status"] = Crisis.STATUS_READY if Crisis.holds_post(def_kind(b["type"])) else Production.STATUS_BUILT
     b["missing"] = []
     b["batches"] = 0
     return {"ok": true, "stopped": stopped}

@@ -5,6 +5,7 @@ extends HFlowContainer
 const Style = preload("res://ui/style.gd")
 const ArtLibrary = preload("res://game/art_library.gd")
 const Survey = preload("res://sim/survey.gd")
+const Crisis = preload("res://sim/crisis.gd")
 
 signal tool_selected(building_id: String)
 signal survey_selected(level: int)
@@ -24,9 +25,9 @@ func setup(p_state) -> void:
     group = ButtonGroup.new()
     group.allow_unpress = true
     var defs: Dictionary = state.data["buildings"]
-    for kind in ["extractor", "factory", "storage", "defense"]:
+    for kind in ["extractor", "factory", "storage", "defense", "shelter"]:
         var label := Label.new()
-        label.text = {"extractor": "Mines", "factory": "Factories", "storage": "Storage", "defense": "Defenses"}[kind]
+        label.text = {"extractor": "Mines", "factory": "Factories", "storage": "Storage", "defense": "Defenses", "shelter": "Refuge"}[kind]
         label.add_theme_color_override("font_color", Style.INK_SOFT)
         label.add_theme_font_size_override("font_size", 12)
         label.custom_minimum_size = Vector2(52, 0)
@@ -135,12 +136,18 @@ func refresh() -> void:
         b.text = "%s\n%s" % [str(def.get("short_name", def["name"])), Style.money0(cost)]
         var tip: Array = [str(def["name"])]
         tip.append("Cost %s (+%d%% for each you already own), plus the land price on a deposit" % [Style.money0(cost), int(round(float(state.data["balance"]["cost_growth_per_owned"]) * 100.0))])
+        if Crisis.enabled(state):
+            tip.append("Once the creatures land, labour gets cheaper on ground your supplied defenses protect: upkeep, repairs and new buildings there cost less")
         tip.append("Upkeep %s a day (%s when idle)" % [Style.money(int(def["upkeep_per_day"])), Style.money(int(round(float(def["upkeep_per_day"]) * idle)))])
         if def["kind"] == "defense":
             tip.append("Fires at the nearest creature within %d tiles: %d damage a day" % [int(def["range"]), int(def["damage"])])
             tip.append("Uses %s on each day it fires. No ammunition, no fire" % Style.items_text(def.get("ammo", {}), res))
             tip.append("%d health. Keeps firing while damaged" % int(def.get("health", 150)))
             tip.append("Goes on free ground. Put it where the creatures will come")
+        elif def["kind"] == "shelter":
+            tip.append("Houses refugees within %d tiles. Their wages fall a further %d%% (up to %d%% from all shelters) where your defenses keep them safe" % [int(def["range"]), int(round(float(def.get("comfort", 0.0)) * 100.0)), int(round(float(Crisis.labour_cfg(state).get("shelter_max", 0.0)) * 100.0))])
+            tip.append("Eats %s every day once the creatures have landed. Unfed, it helps nobody" % Style.items_text(def.get("supplies", {}), res))
+            tip.append("%d health. Goes on free ground, near your works" % int(def.get("health", 110)))
         elif def["kind"] == "storage":
             tip.append("Adds room for %d more units of anything" % int(def["capacity"]))
             tip.append("Goes on free ground")

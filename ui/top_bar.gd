@@ -3,6 +3,7 @@ extends PanelContainer
 
 const Style = preload("res://ui/style.gd")
 const Production = preload("res://sim/production.gd")
+const Crisis = preload("res://sim/crisis.gd")
 
 signal pause_toggled()
 signal speed_selected(speed: int)
@@ -86,6 +87,15 @@ func refresh(running: bool, speed: int) -> void:
     money_label.text = Style.money(state.money_cents)
     money_label.add_theme_color_override("font_color", Style.BAD if state.money_cents < 0 else Style.INK)
     upkeep_label.text = "Upkeep %s/day" % Style.money0(Production.current_upkeep(state))
+    upkeep_label.tooltip_text = "What your buildings cost every day in their current state"
+    if Crisis.landed(state) and not state.buildings.is_empty():
+        var full: int = 0
+        var idle_f: float = float(state.data["balance"]["idle_upkeep_factor"])
+        for ub in state.buildings:
+            full += Production.upkeep_of(state.data["buildings"][ub["type"]], str(ub["status"]), idle_f)
+        var now: int = Production.current_upkeep(state)
+        if full > now:
+            upkeep_label.tooltip_text += "\nRefugees work for less where your defenses keep them safe: %s a day saved (%d%%)" % [Style.money0(full - now), int(round(100.0 * float(full - now) / float(full)))]
     var used: int = state.stored_units()
     var cap: int = state.capacity()
     storage_label.text = "Storage %d / %d" % [used, cap]

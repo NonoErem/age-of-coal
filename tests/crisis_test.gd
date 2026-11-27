@@ -147,7 +147,9 @@ func _init() -> void:
     check(not gb.alien_news.any(func(n: Dictionary) -> bool: return n["kind"] == "attacked"), "the attack is announced once, not every day")
     var cost: int = gb.repair_cost(int(oven["uid"]))
     var expect: int = int(ceil(float(gd["buildings"]["coke_oven"]["build_cost"]) * 0.5 * float(120 - int(oven["health"])) / 120.0))
-    check(cost == expect, "repairs cost half the build price for full damage, in proportion (%s)" % cost)
+    var exposed_cut: float = 1.0 - float(gd["crisis"]["labour"]["repair_labour_share"]) * Crisis.labour_discount(gb, int(oven["x"]), int(oven["y"]))
+    expect = int(ceil(float(gd["buildings"]["coke_oven"]["build_cost"]) * 0.5 * float(120 - int(oven["health"])) / 120.0 * exposed_cut))
+    check(cost == expect, "repairs cost half the build price for full damage, in proportion, less the (small) discount of an exposed site (%s)" % cost)
     var cash: int = gb.money_cents
     check(gb.repair(int(oven["uid"]))["ok"] and int(oven["health"]) == 120 and gb.money_cents == cash - cost and oven["status"] == "built", "repairing restores it and charges")
     check(not gb.repair(int(oven["uid"]))["ok"], "an intact building cannot be repaired")

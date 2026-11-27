@@ -53,8 +53,20 @@
     "revive_after_landing": false
   },
 
+  "labour": {
+    "wage_share": 0.8,
+    "drop_at_landing": 0.15,
+    "drop_per_year": 0.30,
+    "max_wage_drop": 0.75,
+    "exposed_share": 0.15,
+    "shelter_max": 0.30,
+    "max_discount": 0.9,
+    "repair_labour_share": 0.8,
+    "build_labour_share": 0.5
+  },
+
   "damage": {
-    "health": {"extractor": 100, "factory": 120, "storage": 90, "defense": 150},
+    "health": {"extractor": 100, "factory": 120, "storage": 90, "defense": 150, "shelter": 110},
     "repair_rate": 0.5
   },
 

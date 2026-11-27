@@ -310,10 +310,21 @@ There is no end. Everything grows with "crisis years" since the landing, until t
   The **Cover** button on the map (key C) shows the reach of every defense; the inspector says how many defenses cover a building.
 - **Munitions**: a new good (base $25), made by the **Munitions works** (1 steel + 2 coal -> 6 munitions, 3 batches a day) or bought while shipping allows.
   The Army depot asks for it in contracts.
+- **Refuge: people work for less where they feel safe** (crisis.json "labour", `Crisis.labour_discount`). In a world in flight hands are plentiful, but only where it is safe.
+  - *Wage drop of the year*: 15% at the landing, +30 points per crisis year, at most 75%. Wages are 80% of every upkeep bill; materials (20%) do not get cheaper.
+  - *Safety of a tile* (0 to 100%): the sum of the protection of the supplied defenses that reach it (machine-gun nest 0.5, field battery 1.0, capped at 1). A defense only counts while it is not stopped and has munitions in stock, so a nest left empty protects nobody. A damaged one still counts.
+  - A site gets `wage drop x (15% + 85% x safety)`: an exposed works gets almost nothing, a fully covered one the whole drop.
+  - **Shelter** (new building, group *Refuge*, $4,000, upkeep $15, reach 5 tiles, 110 health): once the creatures have landed it eats 3 coal a day and, while fed, adds 15 points of wage drop to everything in reach, at most 30 points from all shelters together, *scaled by the safety of the tile* (refugees do not stay on open ground). Out of coal it says so once in the log and helps nobody until fed again.
+  - Total cap 90%: work is never free. Repairs get the same discount on 80% of their price, and a new building on that tile on 50% of its price (land is never discounted). The build bar shows the plain price; hovering a tile shows the real one.
+  - Idle upkeep is a quarter of the lowered wage. Before the landing nothing changes.
+  - *Where you see it*: the inspector says "Workers: plentiful (protected) / some (partly protected) / scarce (exposed)" and the wage drop; the top bar tooltip shows what the refugees save you each day.
+  - Sam's checks (`tests/labour_test.gd`, 47 checks): four nests give 100% and no more, so spam does not stack; an unsupplied nest or an unfed shelter gives nothing; a shelter with no defense gives nothing; the cap holds at five years; idle upkeep follows the lowered wage.
+    `tests/crisis_probe.gd` still ends with the defended base gone around day 900: cheaper labour buys time, not survival.
 - **Sam's checks** (`tests/crisis_test.gd`): in the first 120 days of the invasion no building loses more than 45 health in a day and none goes from full to nothing in one day;
   reloading a save gives the same creatures and the same damage; repairs cost half the build price for full damage, so repairing beats nothing but defending.
   `tests/crisis_probe.gd`: an undefended small base is gone about 3 months after the landing; the same base with 6 nests and a battery, kept in munitions and repaired,
   holds until the collapse phase (about day 750 to 900).
+- **Easier on the eyes.** The interface palette (ui/style.gd) was darkened and warmed: paper from #efe6d2 to #cdc3aa, the map sheet from near white (#faf5e8) to #ddd4bc, the desk from #b8ab8e to #8f8469, ink slightly darker for contrast. Every screen takes its colours from that file.
 - `"enabled": false` in crisis.json gives back the game without the invasion.
 - Order of a day: production, upkeep, standing orders, rules, rivals, market, then the new day: crisis (defenses fire, creatures move and attack, new ones land), events, contracts.
 - Saves: version 10 (older saves are refused, as before).

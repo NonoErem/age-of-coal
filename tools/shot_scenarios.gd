@@ -108,6 +108,32 @@ func run(scene: Control, name: String) -> void:
                 Crisis.apply_market(s)
             scene.refresh_all()
             scene.night.color = Crisis.night_tint(s)
+        "refuge":
+            s.data["events"]["chance_per_day"] = 0.0
+            s.money_cents = 90000000
+            for spot in [["coke_oven", 9, 7], ["blast_furnace", 11, 7], ["steelworks", 13, 8], ["warehouse", 10, 9], ["munitions_works", 12, 10], ["mg_nest", 8, 5], ["mg_nest", 14, 6], ["field_battery", 11, 5], ["shelter", 10, 11], ["shelter", 13, 11], ["coke_oven", 28, 16]]:
+                s.build(spot[0], spot[1], spot[2])
+            for d in 420:
+                s.inventory["munitions"] = maxi(s.stock("munitions"), 40)
+                s.inventory["coal"] = maxi(s.stock("coal"), 60)
+                s.money_cents = maxi(s.money_cents, 5000000)
+                for b in s.buildings:
+                    if Crisis.is_damaged(s, b):
+                        s.repair(int(b["uid"]))
+                s.advance_day()
+            scene.telegram.close()
+            scene.select_tile(9, 7)
+            scene.refresh_all()
+            scene.night.color = Crisis.night_tint(s)
+        "bright":
+            s.data["events"]["chance_per_day"] = 0.0
+            s.money_cents = 9000000
+            for spot in [["coke_oven", 9, 7], ["blast_furnace", 11, 7], ["warehouse", 10, 9]]:
+                s.build(spot[0], spot[1], spot[2])
+            for d in 12:
+                s.advance_day()
+            scene.select_tile(9, 7)
+            scene.refresh_all()
         "dusk":
             s.data["events"]["chance_per_day"] = 0.0
             for d in 372:

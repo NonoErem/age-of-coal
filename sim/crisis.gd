@@ -34,6 +34,8 @@ const STATUS_DAMAGED := "damaged"
 const STATUS_READY := "ready"
 const STATUS_FIRING := "firing"
 const STATUS_NO_AMMO := "no_ammo"
+const STATUS_SHELTERING := "sheltering"
+const STATUS_NO_SUPPLIES := "no_supplies"
 
 
 static func cfg(state) -> Dictionary:
@@ -242,7 +244,9 @@ static func repair_cost(state, b: Dictionary) -> int:
         return 0
     var def: Dictionary = state.data["buildings"][b["type"]]
     var rate: float = float(cfg(state).get("damage", {}).get("repair_rate", 0.5))
-    return int(ceil(float(def["build_cost"]) * rate * float(lost) / float(mx)))
+    var full: float = float(def["build_cost"]) * rate * float(lost) / float(mx)
+    var share: float = float(labour_cfg(state).get("repair_labour_share", 0.0))
+    return int(ceil(full * (1.0 - share * labour_discount(state, int(b["x"]), int(b["y"])))))
 
 
 static func repair(state, uid: int) -> Dictionary:
@@ -260,7 +264,7 @@ static func repair(state, uid: int) -> Dictionary:
     if bool(b.get("stopped", false)):
         b["status"] = "stopped"
     else:
-        b["status"] = STATUS_READY if str(def["kind"]) == "defense" else "built"
+        b["status"] = STATUS_READY if holds_post(str(def["kind"])) else "built"
     state.crisis_stats["repairs_cents"] = int(state.crisis_stats["repairs_cents"]) + cost
     return {"ok": true, "cost": cost}
 
@@ -287,6 +291,7 @@ static func run_day(state) -> void:
     state.alien_news = []
     if not landed(state):
         return
+    _shelters_feed(state)
     _defenses_fire(state)
     _aliens_act(state)
     _spawn(state)
@@ -376,7 +381,7 @@ static func _aliens_act(state) -> void:
             target["health"] = int(target.get("health", max_health(state, target))) - int(a["attack"])
             hits[uid] = int(hits.get(uid, 0)) + int(a["attack"])
             state.crisis_stats["damage_taken"] = int(state.crisis_stats["damage_taken"]) + int(a["attack"])
-            if str(state.data["buildings"][target["type"]]["kind"]) != "defense":
+            if not holds_post(str(state.data["buildings"][target["type"]]["kind"])):
                 target["status"] = STATUS_DAMAGED
             if was_whole and int(target["health"]) > 0:
                 state.alien_news.append({"kind": "attacked", "uid": uid, "type": target["type"], "x": target["x"], "y": target["y"], "alien": a["type"]})
@@ -512,6 +517,116 @@ static func covered_by(state, x: int, y: int) -> Array:
         if str(def["kind"]) == "defense" and _dist(x, y, int(b["x"]), int(b["y"])) <= int(def["range"]):
             out.append(b)
     return out
+
+
+# ---------- refuge: cheaper labour where people are safe ----------
+## The world is in flight, so hands are plentiful, but only people who feel safe come to work.
+## A site's wage drop grows with the years of the invasion and with how well it is defended
+## (supplied defenses only). Shelters that are fed add to it, but only on defended ground.
+## It also makes repairs and new buildings cheaper, since a good part of their cost is labour.
+
+## Kinds that stand at their post: they are never "built" or idle, and keep a full crew.
+static func holds_post(kind: String) -> bool:
+    return kind == "defense" or kind == "shelter"
+
+
+static func labour_cfg(state) -> Dictionary:
+    return cfg(state).get("labour", {})
+
+
+## The best wage drop a fully safe site gets today, before shelters (0 until the landing).
+static func wage_drop(state) -> float:
+    var l: Dictionary = labour_cfg(state)
+    if l.is_empty() or not landed(state):
+        return 0.0
+    return minf(float(l["max_wage_drop"]), float(l["drop_at_landing"]) + float(l["drop_per_year"]) * years(state))
+
+
+## A defense only protects while it can fire: not stopped, and with ammunition in stock.
+static func defense_supplied(state, def: Dictionary, b: Dictionary) -> bool:
+    if bool(b.get("stopped", false)):
+        return false
+    var ammo: Dictionary = def.get("ammo", {})
+    for res in ammo:
+        if state.stock(res) < int(ammo[res]):
+            return false
+    return true
+
+
+## 0 to 1: how safe the tile feels, from the protection of the supplied defenses that reach it.
+static func safety(state, x: int, y: int) -> float:
+    var total: float = 0.0
+    for b in state.buildings:
+        var def: Dictionary = state.data["buildings"][b["type"]]
+        if str(def["kind"]) != "defense" or _dist(x, y, int(b["x"]), int(b["y"])) > int(def["range"]):
+            continue
+        if defense_supplied(state, def, b):
+            total += float(def.get("protection", 0.5))
+    return minf(1.0, total)
+
+
+## Extra drop from fed shelters in reach (capped), before it is scaled by safety.
+static func shelter_comfort(state, x: int, y: int) -> float:
+    var total: float = 0.0
+    for b in state.buildings:
+        var def: Dictionary = state.data["buildings"][b["type"]]
+        if str(def["kind"]) != "shelter" or _dist(x, y, int(b["x"]), int(b["y"])) > int(def["range"]):
+            continue
+        if not bool(b.get("stopped", false)) and str(b.get("status", "")) != STATUS_NO_SUPPLIES:
+            total += float(def.get("comfort", 0.1))
+    return minf(float(labour_cfg(state).get("shelter_max", 0.0)), total)
+
+
+## Share by which wages are lowered at this tile (0 before the landing).
+static func labour_discount(state, x: int, y: int) -> float:
+    var l: Dictionary = labour_cfg(state)
+    if l.is_empty() or not landed(state):
+        return 0.0
+    var s: float = safety(state, x, y)
+    var exposed: float = float(l["exposed_share"])
+    var d: float = wage_drop(state) * (exposed + (1.0 - exposed) * s) + shelter_comfort(state, x, y) * s
+    return minf(float(l["max_discount"]), d)
+
+
+## What a building's upkeep is multiplied by: wages follow the discount, upkeep on materials does not.
+static func upkeep_mult(state, b: Dictionary) -> float:
+    var l: Dictionary = labour_cfg(state)
+    if l.is_empty() or not landed(state):
+        return 1.0
+    var w: float = float(l["wage_share"])
+    return w * (1.0 - labour_discount(state, int(b["x"]), int(b["y"]))) + (1.0 - w)
+
+
+## Share taken off the cost of a new building at this tile.
+static func build_discount(state, x: int, y: int) -> float:
+    return float(labour_cfg(state).get("build_labour_share", 0.0)) * labour_discount(state, x, y)
+
+
+## For the interface: how the tile stands.
+static func labour_info(state, x: int, y: int) -> Dictionary:
+    var s: float = safety(state, x, y)
+    return {"safety": s, "shelter": shelter_comfort(state, x, y), "discount": labour_discount(state, x, y), "wage_drop": wage_drop(state)}
+
+
+## Fed shelters eat their supplies every day once the landing has happened.
+static func _shelters_feed(state) -> void:
+    for b in state.buildings:
+        var def: Dictionary = state.data["buildings"][b["type"]]
+        if str(def["kind"]) != "shelter" or bool(b.get("stopped", false)):
+            continue
+        var need: Dictionary = def.get("supplies", {})
+        var ok: bool = true
+        for res in need:
+            if state.stock(res) < int(need[res]):
+                ok = false
+        if ok:
+            for res in need:
+                state.inventory[res] = state.stock(res) - int(need[res])
+            b["status"] = STATUS_SHELTERING
+        else:
+            if str(b.get("status", "")) != STATUS_NO_SUPPLIES:
+                state.alien_news.append({"kind": "no_supplies", "uid": b["uid"], "type": b["type"], "x": b["x"], "y": b["y"]})
+            b["status"] = STATUS_NO_SUPPLIES
 
 
 # ---------- saving ----------

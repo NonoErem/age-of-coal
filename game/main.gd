@@ -632,6 +632,8 @@ func _log_crisis() -> void:
                 kills[str(n["alien"])] = int(kills.get(str(n["alien"]), 0)) + 1
             "no_ammo":
                 log_message("Your %s at (%d, %d) has creatures in reach but no munitions!" % [str(defs[n["type"]]["name"]), int(n["x"]), int(n["y"])], "warn")
+            "no_supplies":
+                log_message("Your %s at (%d, %d) has run out of coal. The refugees are drifting away, and wages will climb back." % [str(defs[n["type"]]["name"]).to_lower(), int(n["x"]), int(n["y"])], "warn")
             "left":
                 left += 1
     if not kills.is_empty():
