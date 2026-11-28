@@ -25,10 +25,10 @@ func setup(p_state) -> void:
     group = ButtonGroup.new()
     group.allow_unpress = true
     var defs: Dictionary = state.data["buildings"]
-    var groups: Dictionary = {"extractor": ["extractor"], "factory": ["factory"], "storage": ["storage"], "defense": ["defense", "light"], "shelter": ["shelter", "granary"]}
-    for kind in ["extractor", "factory", "storage", "defense", "shelter"]:
+    var groups: Dictionary = {"extractor": ["extractor"], "factory": ["factory"], "storage": ["storage"], "defense": ["defense", "light"], "shelter": ["shelter", "granary"], "track": ["track"]}
+    for kind in ["extractor", "factory", "storage", "defense", "shelter", "track"]:
         var label := Label.new()
-        label.text = {"extractor": "Mines", "factory": "Factories", "storage": "Storage", "defense": "Defenses", "shelter": "People"}[kind]
+        label.text = {"extractor": "Mines", "factory": "Factories", "storage": "Storage", "defense": "Defenses", "shelter": "People", "track": "Rail"}[kind]
         label.add_theme_color_override("font_color", Style.INK_SOFT)
         label.add_theme_font_size_override("font_size", 12)
         label.custom_minimum_size = Vector2(52, 0)
@@ -134,15 +134,27 @@ func refresh() -> void:
         var def: Dictionary = defs[id]
         var cost: int = state.build_cost(id)
         var b: Button = buttons[id]
+        var need: Dictionary = state.build_materials(id)
+        var short: Dictionary = state.missing_materials(id)
         b.text = "%s\n%s" % [str(def.get("short_name", def["name"])), Style.money0(cost)]
         var tip: Array = [str(def["name"])]
         tip.append("Cost %s (+%d%% for each you already own), plus the land price on a deposit" % [Style.money0(cost), int(round(float(state.data["balance"]["cost_growth_per_owned"]) * 100.0))])
+        if not need.is_empty():
+            var parts: Array = []
+            for r in need:
+                parts.append("%d %s (you have %d)" % [int(need[r]), str(res[r]["name"]).to_lower(), state.stock(r)])
+            tip.append("Goods used up: " + ", ".join(parts))
+            if not short.is_empty():
+                tip.append("Short of: " + Style.items_text(short, res))
         if int(def.get("crew", 0)) > 0:
             tip.append("Needs a crew of %d. Short of workers, it works in proportion" % int(def["crew"]))
         if Crisis.enabled(state):
             tip.append("Once the creatures land, hired labour gets cheaper on ground your supplied defenses protect, but fewer come every year")
         tip.append("Upkeep %s a day (%s when idle)" % [Style.money(int(def["upkeep_per_day"])), Style.money(int(round(float(def["upkeep_per_day"]) * idle)))])
-        if def["kind"] == "defense":
+        if def["kind"] == "track":
+            tip.append("One tile of railway. Lay tiles edge to edge from a gate on the map edge, past a warehouse: an open line raises the daily shipping limit")
+            tip.append("Click and drag to lay several. Cut or damaged track breaks the line")
+        elif def["kind"] == "defense":
             tip.append("Fires at the nearest creature within %d tiles: %d damage a day" % [int(def["range"]), int(def["damage"])])
             tip.append("Uses %s on each day it fires. No ammunition, no fire" % Style.items_text(def.get("ammo", {}), res))
             tip.append("%d health. Keeps firing while damaged" % int(def.get("health", 150)))
@@ -172,6 +184,7 @@ func refresh() -> void:
         if def.get("placeholder", false):
             tip.append("(placeholder numbers, to be confirmed)")
         b.tooltip_text = "\n".join(tip)
-        b.add_theme_color_override("font_color", Style.INK if cost <= state.money_cents else Style.BAD)
-        b.add_theme_color_override("font_hover_color", Style.INK if cost <= state.money_cents else Style.BAD)
-        b.add_theme_color_override("font_pressed_color", Style.INK if cost <= state.money_cents else Style.BAD)
+        var can: bool = cost <= state.money_cents and short.is_empty()
+        b.add_theme_color_override("font_color", Style.INK if can else Style.BAD)
+        b.add_theme_color_override("font_hover_color", Style.INK if can else Style.BAD)
+        b.add_theme_color_override("font_pressed_color", Style.INK if can else Style.BAD)

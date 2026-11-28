@@ -10,6 +10,7 @@ const GameState = preload("res://sim/game_state.gd")
 
 func _init() -> void:
     var gd: Dictionary = DataLoader.load_game_data()
+    DataLoader.relax(gd)
     var bal: Dictionary = gd["balance"].duplicate(true)
     bal["trend_volatility"] = 0.0
     bal["trend_reversion"] = 0.0

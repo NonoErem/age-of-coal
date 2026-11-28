@@ -35,6 +35,8 @@ static func hire_share(state, x: int, y: int) -> float:
 ## Fills every crew for today. Called at the start of a day, and whenever buildings change, so the interface is right.
 static func staff(state) -> void:
     var free: int = state.people
+    # Your people cannot work without a tool each; hired workers bring their own.
+    var tools_left: int = state.stock("tools") if tools_needed(state) else (1 << 30)
     var defs: Dictionary = state.data["buildings"]
     var order: Array = []
     for b in state.buildings:
@@ -50,8 +52,9 @@ static func staff(state) -> void:
         # Your people do not waste their days at a works you stopped or one waiting for repair.
         var working: bool = not bool(b.get("stopped", false)) and not (Crisis.is_damaged(state, b) and not Crisis.holds_post(str(def["kind"])))
         if working:
-            yours = mini(crew, free)
+            yours = mini(mini(crew, free), tools_left)
             free -= yours
+            tools_left -= yours
         var hired: int = int(round(float(crew - yours) * hire_share(state, int(b["x"]), int(b["y"]))))
         b["crew_yours"] = yours
         b["crew_hired"] = hired
@@ -62,6 +65,44 @@ static func staff(state) -> void:
                 b["status"] = "ready"
             else:
                 b["status"] = "housing" if shelter_open(state, b) else "unsafe"
+
+
+## Does your own people's work take tools? (Not when the game is relaxed for tests.)
+static func tools_needed(state) -> bool:
+    return state.uses_materials()
+
+
+## Your people who stand idle for want of a tool.
+static func toolless(state) -> int:
+    if not tools_needed(state):
+        return 0
+    var housed: int = 0
+    for b in state.buildings:
+        housed += int(b.get("crew_yours", 0))
+    var wanting: int = 0
+    var free: int = state.people
+    for b in state.buildings:
+        var def: Dictionary = state.data["buildings"][b["type"]]
+        if bool(b.get("stopped", false)) or (Crisis.is_damaged(state, b) and not Crisis.holds_post(str(def["kind"]))):
+            continue
+        wanting += mini(crew_of(def), free)
+        free -= mini(crew_of(def), free)
+    return maxi(0, wanting - housed)
+
+
+## Tools wear out with use: a little for every one of your people at work.
+static func wear_tools(state) -> int:
+    if not tools_needed(state):
+        return 0
+    var at_work: int = 0
+    for b in state.buildings:
+        at_work += int(b.get("crew_yours", 0))
+    state.tool_carry += float(at_work) * float(state.data["balance"].get("tools", {}).get("wear_per_worker_day", 0.0))
+    var worn: int = mini(int(floor(state.tool_carry)), state.stock("tools"))
+    state.tool_carry -= float(worn)
+    state.inventory["tools"] = state.stock("tools") - worn
+    state.people_stats["worn"] = int(state.people_stats.get("worn", 0)) + worn
+    return worn
 
 
 ## 0 to 1: how much of its crew a building has today.
@@ -143,6 +184,7 @@ static func spoil(state) -> int:
 ## The end of the day for your people: food spoils, they eat, the hungry and the homeless leave, newcomers arrive.
 static func run_day(state) -> void:
     var c: Dictionary = cfg(state)
+    wear_tools(state)
     var spoiled: int = spoil(state)
     state.people_stats["spoiled"] = int(state.people_stats.get("spoiled", 0)) + spoiled
     # Eating.
@@ -188,13 +230,14 @@ static func run_day(state) -> void:
 
 
 static func to_dict(state) -> Dictionary:
-    return {"people": state.people, "ration_carry": state.ration_carry, "spoil_carry": state.spoil_carry.duplicate(),
+    return {"people": state.people, "tool_carry": state.tool_carry, "ration_carry": state.ration_carry, "spoil_carry": state.spoil_carry.duplicate(),
         "stats": state.people_stats.duplicate(), "flags": state.people_flags.duplicate()}
 
 
 static func load_dict(state, d: Dictionary) -> void:
     state.people = maxi(0, int(d.get("people", 0)))
     state.ration_carry = float(d.get("ration_carry", 0.0))
+    state.tool_carry = float(d.get("tool_carry", 0.0))
     state.spoil_carry = {}
     for id in d.get("spoil_carry", {}):
         state.spoil_carry[id] = float(d["spoil_carry"][id])
@@ -209,6 +252,7 @@ static func load_dict(state, d: Dictionary) -> void:
 static func reset(state) -> void:
     state.people = 0
     state.ration_carry = 0.0
+    state.tool_carry = 0.0
     state.spoil_carry = {}
-    state.people_stats = {"arrived": 0, "left": 0, "spoiled": 0}
+    state.people_stats = {"arrived": 0, "left": 0, "spoiled": 0, "worn": 0}
     state.people_flags = {}

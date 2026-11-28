@@ -85,7 +85,7 @@ func _ready() -> void:
 
 
 func _welcome() -> void:
-    event_log.add("Welcome. You have %s, 50 coal and 20 iron ore. Pick a mine at the bottom left, then click a deposit on the map. The Contracts tab has a first job waiting. You can keep %d units: sell stock or build warehouses. Esc opens the menu to save or load." % [Style.money0(state.money_cents), state.capacity()], "info", state.day)
+    event_log.add("Welcome. You have %s, 50 coal, 20 iron ore, 8 steel and 14 tools. Buildings cost goods as well as cash: the build bar shows what each one needs. Pick a mine at the bottom left, then click a deposit on the map. Shipping is limited to 60 units of each good a day: only railways raise it. The Contracts tab has a first job waiting. You can keep %d units: sell stock or build warehouses. Esc opens the menu to save or load." % [Style.money0(state.money_cents), state.capacity()], "info", state.day)
 
 
 # ---------- building the screen ----------
@@ -373,6 +373,8 @@ func map_clicked(x: int, y: int) -> void:
         var name_text: String = str(state.data["buildings"][tool_id]["name"])
         if r["ok"]:
             log_message("Built %s at (%d, %d) for %s." % [name_text, x, y, Style.money(int(r["cost"]))], "good")
+        elif r["reason"] == "missing_materials":
+            log_message("Cannot build %s: short of %s." % [name_text, Style.items_text(r["missing"], state.data["resources"])], "warn")
         elif r["reason"] == "insufficient_funds":
             log_message("Cannot build %s: it costs %s." % [name_text, Style.money(int(r["cost"]))], "warn")
         else:

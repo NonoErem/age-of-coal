@@ -22,6 +22,7 @@ func check(cond: bool, label: String) -> void:
 ## Calm world with no buildings producing anything, so only the rules move stock.
 func fresh_data() -> Dictionary:
     var gd: Dictionary = DataLoader.load_game_data()
+    DataLoader.relax(gd)
     var out: Dictionary = gd.duplicate()
     out["balance"] = gd["balance"].duplicate(true)
     out["balance"]["trend_volatility"] = 0.0

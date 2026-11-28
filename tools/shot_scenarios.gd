@@ -11,6 +11,11 @@ func _find(state, resource: String, richness: float) -> Vector2i:
     return Vector2i(-1, -1)
 
 
+func _stock_up(s) -> void:
+    for k in ["rails", "steel", "tools", "machinery", "copper_ingot"]:
+        s.inventory[k] = maxi(s.stock(k), 400)
+
+
 func run(scene: Control, name: String) -> void:
     var s = scene.state
     match name:
@@ -25,6 +30,7 @@ func run(scene: Control, name: String) -> void:
             scene.map_view.hover = p2
             scene.select_tile(p2.x, p2.y)
         "storage":
+            _stock_up(s)
             s.money_cents = 6000000
             var sc: Vector2i = _find(s, "coal", 1.0)
             var si: Vector2i = _find(s, "iron_ore", 1.0)
@@ -108,7 +114,32 @@ func run(scene: Control, name: String) -> void:
                 Crisis.apply_market(s)
             scene.refresh_all()
             scene.night.color = Crisis.night_tint(s)
+        "rails":
+            s.data["events"]["chance_per_day"] = 0.0
+            _stock_up(s)
+            s.money_cents = 90000000
+            for x in range(1, 8):
+                scene.set_tool("track")
+                scene.map_clicked(x, 10)
+            for pt in [Vector2i(7, 9), Vector2i(7, 8), Vector2i(7, 7), Vector2i(8, 7)]:
+                scene.map_clicked(pt.x, pt.y)
+            scene.set_tool("warehouse")
+            scene.map_clicked(5, 11)
+            scene.map_clicked(8, 8)
+            scene.set_tool("coke_oven")
+            scene.map_clicked(10, 8)
+            scene.set_tool("track")
+            for x in range(20, 39):
+                scene.map_clicked(x, 11)
+            scene.map_clicked(38, 12)
+            scene.clear_tool()
+            for d in 3:
+                s.advance_day()
+            scene.market_panel.select_resource("coal")
+            scene.select_tile(0, 10)
+            scene.refresh_all()
         "refuge", "night_lights":
+            _stock_up(s)
             s.data["events"]["chance_per_day"] = 0.0
             s.money_cents = 90000000
             for spot in [["coke_oven", 9, 7], ["blast_furnace", 11, 7], ["steelworks", 13, 8], ["warehouse", 10, 9], ["munitions_works", 12, 10], ["mg_nest", 8, 5], ["mg_nest", 14, 6], ["field_battery", 11, 5], ["shelter", 12, 6], ["shelter", 10, 8], ["granary", 8, 9], ["searchlight", 9, 5], ["coke_oven", 28, 16], ["mg_nest", 7, 8]]:
@@ -125,6 +156,7 @@ func run(scene: Control, name: String) -> void:
                 s.inventory["coal"] = maxi(s.stock("coal"), 60)
                 s.inventory["food"] = maxi(s.stock("food"), mini(s.food_capacity(), 150))
                 s.money_cents = maxi(s.money_cents, 5000000)
+                _stock_up(s)
                 for b in s.buildings:
                     if Crisis.is_damaged(s, b):
                         s.repair(int(b["uid"]))

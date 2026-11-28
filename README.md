@@ -148,6 +148,26 @@ To regenerate the screenshots: `xvfb-run -a godot --path . --rendering-driver op
   `tests/crisis_probe.gd` now runs a third base, REFUGE (the defended base plus 3 shelters, 2 granaries and 2 searchlights, kept in food and coal):
   60 people come, crews stay full, and the first building falls on day 655 / 708 against 648 / 608 without them. It buys time, not survival.
 
+## Goods to build, tools, railways and shipping (balance.json, buildings.json, map.json, sim/rails.gd)
+
+- **Every building takes goods as well as cash** (`materials` in buildings.json; cash prices are lower than before). A coal mine: $600, 6 tools, 4 steel;
+  a steelworks: $3,000, 30 steel, 2 machinery, 20 tools, 8 copper ingots. Goods grow 10% (rounded up) for each one you already own, like the cash price.
+  Short of goods, the build is refused and the message says what is missing; nothing is spent. Demolishing refunds 30% of the cash and 30% of the goods (rounded down).
+  Repairs need goods too (half the building's goods, in proportion to the damage, at least one of each), and cash. `balance.build_materials` switches it off; tests use `DataLoader.relax`.
+- **Tools are for the people you shelter.** Your own workers need a tool each: with none in stock they cannot work (hired workers need none).
+  Tools wear 2% per working person per day (`balance.tools.wear_per_worker_day`, fractions carry over), so the people you shelter cost a steady trickle of tools.
+- **Shipping is limited from day one**: 60 units of each good a day (`balance.shipping.base_cap`). After the landing the allowance halves every 180 days, never below 5.
+  Only railways raise it, and the raise is cut by the same decay.
+- **Railways.** *Track* is a building (group *Rail*): one rail and $150 a tile, no growth in price, 40 health, $0.50 a day, cannot be stopped. Click, or hold the button and drag, to lay a line.
+  Three fixed gates sit on the edge of the map (`railheads` in map.json): west (0, 10) worth +90 a day, north (18, 0) +120, east (39, 12) +200. A gate cannot be built on.
+  A line is intact track joined edge to edge to a gate. It is *open* when a warehouse stands next to it (within one tile, diagonals count): the gate's bonus is added to the shipping limit,
+  and each further warehouse on the line adds 25 (up to 4). Damaged or missing tiles break the line; repair or relay them. Cut-off track is drawn grey, joined track black.
+- Sam's checks (`tests/rails_test.gd`, 70 checks): costs, consumption, refusals, refunds, repairs with goods, the 60 a day limit and its decay,
+  lines opening, extending, breaking and healing, tools gating your own people only, wear, data validation, and saves (version 12).
+- Day order: the standing orders and automation run at dawn, so the manual and automatic trades share one day's allowance.
+
+![Railways](docs/rails.png)
+
 ## Art
 
 All pictures are SVG, 64 x 64 units, in `art/`:

@@ -182,12 +182,22 @@ static func depth_mult(state, day: int = -1) -> float:
 
 
 ## Units of each good the market lets you trade per day, -1 = no limit.
+## From the first day shipping is limited to the base allowance plus what open railways add (see rails.gd).
+## After the landing the whole allowance halves every `trade_cap_halving_days`, never below `trade_cap_min`.
+## (A base of -1 means no limit before the landing, then `trade_cap_start`: the old rules, kept for sandbox games and tests.)
 static func trade_cap(state, day: int = -1) -> int:
-    if not landed(state, day):
+    var base: int = int(state.data["balance"].get("shipping", {}).get("base_cap", -1))
+    if base < 0 and not landed(state, day):
         return -1
     var a: Dictionary = cfg(state)["access"]
-    var d: int = (state.day if day < 0 else day) - landing_day(state)
-    var cap: float = float(a["trade_cap_start"]) * pow(0.5, float(d) / float(a["trade_cap_halving_days"]))
+    if base < 0:
+        var d0: int = (state.day if day < 0 else day) - landing_day(state)
+        var cap0: float = float(a["trade_cap_start"]) * pow(0.5, float(d0) / float(a["trade_cap_halving_days"]))
+        return maxi(int(a["trade_cap_min"]), int(round(cap0)))
+    var cap: float = float(base + state.shipping_bonus())
+    if landed(state, day):
+        var d: int = (state.day if day < 0 else day) - landing_day(state)
+        cap *= pow(0.5, float(d) / float(a["trade_cap_halving_days"]))
     return maxi(int(a["trade_cap_min"]), int(round(cap)))
 
 
@@ -250,6 +260,22 @@ static func repair_cost(state, b: Dictionary) -> int:
     return int(ceil(full * (1.0 - share * labour_discount(state, int(b["x"]), int(b["y"])))))
 
 
+## The goods a repair takes from your stock: the same share of the building's materials as of its health lost.
+static func repair_materials(state, b: Dictionary) -> Dictionary:
+    var out: Dictionary = {}
+    if not state.uses_materials():
+        return out
+    var mx: int = max_health(state, b)
+    var lost: int = mx - int(b.get("health", mx))
+    if lost <= 0:
+        return out
+    var rate: float = float(cfg(state).get("damage", {}).get("repair_rate", 0.5))
+    var mats: Dictionary = state.data["buildings"][b["type"]].get("materials", {})
+    for res in mats:
+        out[res] = maxi(1, int(ceil(float(mats[res]) * rate * float(lost) / float(mx) - 0.0001)))
+    return out
+
+
 static func repair(state, uid: int) -> Dictionary:
     var b: Dictionary = state.building_by_uid(uid)
     if b.is_empty():
@@ -257,8 +283,17 @@ static func repair(state, uid: int) -> Dictionary:
     var cost: int = repair_cost(state, b)
     if cost <= 0:
         return {"ok": false, "reason": "not_damaged"}
+    var need: Dictionary = repair_materials(state, b)
+    var short: Dictionary = {}
+    for res in need:
+        if state.stock(res) < int(need[res]):
+            short[res] = int(need[res]) - state.stock(res)
+    if not short.is_empty():
+        return {"ok": false, "reason": "missing_materials", "missing": short, "cost": cost}
     if cost > state.money_cents:
         return {"ok": false, "reason": "insufficient_funds", "cost": cost}
+    for res in need:
+        state.inventory[res] = state.stock(res) - int(need[res])
     state.money_cents -= cost
     b["health"] = max_health(state, b)
     var def: Dictionary = state.data["buildings"][b["type"]]
@@ -267,7 +302,7 @@ static func repair(state, uid: int) -> Dictionary:
     else:
         b["status"] = STATUS_READY if holds_post(str(def["kind"])) else "built"
     state.crisis_stats["repairs_cents"] = int(state.crisis_stats["repairs_cents"]) + cost
-    return {"ok": true, "cost": cost}
+    return {"ok": true, "cost": cost, "materials": need}
 
 
 # ---------- the daily step ----------
@@ -713,6 +748,8 @@ static func reason_text(reason: String) -> String:
             return "it is not damaged."
         "insufficient_funds":
             return "not enough money."
+        "missing_materials":
+            return "short of the goods it needs."
         "unknown_building":
             return "no such building."
     return reason

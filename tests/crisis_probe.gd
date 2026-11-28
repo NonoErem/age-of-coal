@@ -37,7 +37,7 @@ func base(gs, defended: bool, refuge: bool = false) -> void:
 
 
 func run(defended: bool, seed: int, refuge: bool = false) -> void:
-    var gs = GameState.new(DataLoader.load_game_data(), seed)
+    var gs = GameState.new(DataLoader.relax(DataLoader.load_game_data()), seed)
     base(gs, defended, refuge)
     var start_buildings: int = gs.buildings.size()
     var damaged_days: int = 0

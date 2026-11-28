@@ -22,6 +22,7 @@ func check(cond: bool, label: String) -> void:
 ## Calm world: no random price wandering, no market events, so only the rivals move things.
 func fresh_data(rivals: bool = true) -> Dictionary:
     var gd: Dictionary = DataLoader.load_game_data()
+    DataLoader.relax(gd)
     var out: Dictionary = gd.duplicate()
     out["balance"] = gd["balance"].duplicate(true)
     out["balance"]["trend_volatility"] = 0.0
@@ -439,7 +440,7 @@ func test_growth() -> void:
             capped = false
     check(capped, "no rival ever goes beyond its limits in 1500 days")
     # Not all rivals grow equally: it follows how well they do (prices wander in the real game).
-    var live = GameState.new(DataLoader.load_game_data(), 2)
+    var live = GameState.new(DataLoader.relax(DataLoader.load_game_data()), 2)
     for _d in 300:
         live.advance_day()
     var lo: float = 99.0

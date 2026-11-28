@@ -2,7 +2,18 @@
   "start_money_cents": 1000000,
   "start_inventory": {
     "coal": 50,
-    "iron_ore": 20
+    "iron_ore": 20,
+    "steel": 8,
+    "tools": 14
+  },
+  "build_materials": true,
+  "shipping": {
+    "base_cap": 60,
+    "station_bonus": 25,
+    "max_stations": 4
+  },
+  "tools": {
+    "wear_per_worker_day": 0.02
   },
   "day_seconds": 60,
   "default_depth": 250,

@@ -13,7 +13,8 @@ const Survey = preload("res://sim/survey.gd")
 const Rules = preload("res://sim/rules.gd")
 const Crisis = preload("res://sim/crisis.gd")
 const People = preload("res://sim/people.gd")
-const SAVE_VERSION := 11
+const Rails = preload("res://sim/rails.gd")
+const SAVE_VERSION := 12
 const HISTORY_DAYS := 120
 
 signal day_advanced(day: int)
@@ -59,6 +60,7 @@ var alien_rng := RandomNumberGenerator.new()  # separate stream: the invasion ne
 var alien_news: Array = []         # what the crisis and the creatures did today (not saved)
 var crisis_stats: Dictionary = {}
 var people: int = 0                # your people: refugees housed in shelters (see people.gd)
+var tool_carry: float = 0.0        # fraction of a tool worn out, carried to the next day
 var ration_carry: float = 0.0      # fraction of a ration owed, carried to the next day
 var spoil_carry: Dictionary = {}   # resource id -> fraction of a unit spoiled, carried over
 var people_stats: Dictionary = {"arrived": 0, "left": 0, "spoiled": 0}
@@ -253,14 +255,52 @@ func count_owned(building_id: String) -> int:
 ## With a tile (x, y), the invasion's labour discount for that spot is taken off the building itself (not the land).
 func build_cost(building_id: String, deposit_id: String = "", x: int = -1, y: int = -1) -> int:
     var def: Dictionary = data["buildings"][building_id]
-    var growth: float = float(data["balance"]["cost_growth_per_owned"])
-    var base: float = float(def["build_cost"]) * (1.0 + growth * float(count_owned(building_id)))
+    var base: float = float(def["build_cost"]) * _growth(building_id)
     if x >= 0 and y >= 0:
         base *= 1.0 - Crisis.build_discount(self, x, y)
     var land: int = 0
     if deposit_id != "":
         land = int(data["map"]["deposits"][deposit_id]["land_cost"])
     return int(round(base)) + land
+
+
+## Every building of a kind you already own makes the next one dearer (track does not).
+func _growth(building_id: String) -> float:
+    if bool(data["buildings"][building_id].get("no_growth", false)):
+        return 1.0
+    return 1.0 + float(data["balance"]["cost_growth_per_owned"]) * float(count_owned(building_id))
+
+
+func uses_materials() -> bool:
+    return bool(data["balance"].get("build_materials", false))
+
+
+## The goods a new building of this type takes from your stock, as resource id -> units.
+## They rise with the number you own, like the cash price, but the invasion's cheaper labour does not touch them.
+func build_materials(building_id: String) -> Dictionary:
+    var out: Dictionary = {}
+    if not uses_materials():
+        return out
+    var mats: Dictionary = data["buildings"][building_id].get("materials", {})
+    var f: float = _growth(building_id)
+    for res in mats:
+        out[res] = int(ceil(float(mats[res]) * f - 0.0001))
+    return out
+
+
+## What you are short of to build this: resource id -> units missing (empty if you have it all).
+func missing_materials(building_id: String) -> Dictionary:
+    var out: Dictionary = {}
+    var need: Dictionary = build_materials(building_id)
+    for res in need:
+        if stock(res) < int(need[res]):
+            out[res] = int(need[res]) - stock(res)
+    return out
+
+
+## The units of every good on the market's side of the shipping limit that railways add (see rails.gd).
+func shipping_bonus() -> int:
+    return Rails.shipping_bonus(self)
 
 
 ## Why a building cannot go here, or "" if it can. Costs are not checked.
@@ -274,6 +314,8 @@ func check_placement(building_id: String, x: int, y: int) -> String:
         return "out_of_bounds"
     if tile_owner.has(tile_key(x, y)):
         return "tile_occupied"
+    if not Rails.gate_at(self, x, y).is_empty():
+        return "railhead_tile"
     if not Crisis.alien_at(self, x, y).is_empty():
         return "alien_here"
     var dep_id: String = deposit_id_at(x, y)
@@ -295,13 +337,19 @@ func build(building_id: String, x: int, y: int) -> Dictionary:
         return {"ok": false, "reason": why}
     var dep_id: String = deposit_id_at(x, y)
     var cost: int = build_cost(building_id, dep_id, x, y)
+    var short: Dictionary = missing_materials(building_id)
+    if not short.is_empty():
+        return {"ok": false, "reason": "missing_materials", "missing": short, "cost": cost}
     if cost > money_cents:
         return {"ok": false, "reason": "insufficient_funds", "cost": cost}
     money_cents -= cost
+    var used: Dictionary = build_materials(building_id)
+    for res in used:
+        inventory[res] = stock(res) - int(used[res])
     var b: Dictionary = {
         "uid": next_uid, "type": building_id, "x": x, "y": y,
         "deposit_id": dep_id, "status": Production.STATUS_BUILT, "missing": [], "carry": {}, "batches": 0,
-        "stopped": false, "paid": cost,
+        "stopped": false, "paid": cost, "mats": used,
     }
     b["health"] = Crisis.max_health(self, b)
     if Crisis.holds_post(def_kind(building_id)):
@@ -310,7 +358,8 @@ func build(building_id: String, x: int, y: int) -> Dictionary:
     buildings.append(b)
     tile_owner[tile_key(x, y)] = int(b["uid"])
     People.staff(self)
-    return {"ok": true, "cost": cost, "uid": int(b["uid"])}
+    Crisis.apply_market(self)   # a new stretch of track can open a line and raise the shipping limit
+    return {"ok": true, "cost": cost, "uid": int(b["uid"]), "materials": used}
 
 
 func def_kind(building_id: String) -> String:
@@ -325,6 +374,7 @@ func repair_cost(uid: int) -> int:
 func repair(uid: int) -> Dictionary:
     var r: Dictionary = Crisis.repair(self, uid)
     People.staff(self)
+    Crisis.apply_market(self)
     return r
 
 
@@ -354,10 +404,18 @@ func demolish(uid: int) -> Dictionary:
         return {"ok": false, "reason": "storage_in_use"}
     var refund: int = demolish_refund(uid)
     money_cents += refund
+    var back: Dictionary = {}
+    var paid_mats: Dictionary = b.get("mats", {})
+    for res in paid_mats:
+        var n: int = int(floor(float(paid_mats[res]) * float(data["balance"]["demolish_refund"])))
+        if n > 0:
+            inventory[res] = stock(res) + n
+            back[res] = n
     buildings.erase(b)
     tile_owner.erase(tile_key(int(b["x"]), int(b["y"])))
     People.staff(self)
-    return {"ok": true, "refund": refund, "type": b["type"], "x": b["x"], "y": b["y"]}
+    Crisis.apply_market(self)
+    return {"ok": true, "refund": refund, "materials": back, "type": b["type"], "x": b["x"], "y": b["y"]}
 
 
 ## Stop or restart a mine or factory by hand. A stopped building makes and uses nothing
@@ -366,7 +424,7 @@ func set_building_stopped(uid: int, stopped: bool) -> Dictionary:
     var b: Dictionary = building_by_uid(uid)
     if b.is_empty():
         return {"ok": false, "reason": "unknown_building"}
-    if data["buildings"][b["type"]]["kind"] == "storage" or data["buildings"][b["type"]]["kind"] == "granary":
+    if ["storage", "granary", "track"].has(str(data["buildings"][b["type"]]["kind"])):
         return {"ok": false, "reason": "cannot_stop"}
     b["stopped"] = stopped
     if stopped:
@@ -446,6 +504,7 @@ func advance_day() -> void:
     Crisis.run_day(self)        # overnight: searchlights burn, defenses fire, creatures move and attack, new ones land
     People.run_day(self)        # food spoils, your people eat, the hungry and homeless leave, newcomers arrive
     People.staff(self)          # tomorrow's crews, so the interface shows them
+    Crisis.apply_market(self)   # the night may have cut track, so the shipping limit is worked out again
     Crisis.calendar_news(self)
     MarketEvents.daily_update(self)
     _record_history()

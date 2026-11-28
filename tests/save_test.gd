@@ -37,6 +37,7 @@ func write_raw(slot: String, text: String) -> void:
 func _init() -> void:
     cleanup()
     var gd: Dictionary = DataLoader.load_game_data()
+    DataLoader.relax(gd)
     var gs = GameState.new(gd, 77)
     gs.money_cents = 50000000
     gs.build("coal_mine", 8, 9)

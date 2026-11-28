@@ -7,6 +7,7 @@ const Survey = preload("res://sim/survey.gd")
 const Production = preload("res://sim/production.gd")
 const Crisis = preload("res://sim/crisis.gd")
 const People = preload("res://sim/people.gd")
+const Rails = preload("res://sim/rails.gd")
 
 signal stop_toggled(uid: int)
 signal repair_requested(uid: int)
@@ -140,6 +141,15 @@ func refresh() -> void:
             lines.append("Lights defenses within %d tiles, burns %s a night. Darkness now %d%%. Health %d of %d." % [int(def["range"]), Style.items_text(def.get("supplies", {}), res), int(round(Crisis.darkness(state) * 100.0)), int(b["health"]), Crisis.max_health(state, b)])
         elif def["kind"] == "granary":
             lines.append("Keeps %d food. In store: %d of %d food, spoiling %s%% a day." % [int(def["food_capacity"]), state.food_stored(), state.food_capacity(), str(float(state.data["balance"]["people"]["spoil_per_day"]) * 100.0)])
+        elif def["kind"] == "track":
+            var gid: String = Rails.connected_gate(state, x, y)
+            if damaged:
+                lines.append("Damaged track: the line is broken here until it is repaired (%d of %d health)." % [int(b["health"]), Crisis.max_health(state, b)])
+            elif gid == "":
+                lines.append("Not joined to a gate. Lay track edge to edge from a gate on the map edge.")
+                detail_label.add_theme_color_override("font_color", Style.WARN)
+            else:
+                lines.append("Joined to the %s." % str(Rails.gate_at_id(state, gid).get("name", gid)).to_lower())
         elif damaged:
             pass
         elif def["kind"] == "storage":
@@ -212,6 +222,18 @@ func refresh() -> void:
         bar.visible = true
         bar.max_value = float(info["amount"])
         bar.value = float(remaining)
+    elif not Rails.gate_at(state, x, y).is_empty():
+        var gate: Dictionary = Rails.gate_at(state, x, y)
+        var st: Dictionary = Rails.status_of(state, gate)
+        title_label.text = "%s at (%d, %d)" % [str(gate["name"]), x, y]
+        lines.append("A railhead on the edge of the map. Nothing is built on it: lay track from the tile next to it.")
+        lines.append("Open line worth +%d units a day of each good; each extra warehouse on the line adds %d (up to %d warehouses)." % [int(gate["bonus"]), int(Rails.cfg(state).get("station_bonus", 0)), int(Rails.cfg(state).get("max_stations", 1))])
+        if bool(st["open"]):
+            lines.append("Open: %d tiles, %d warehouse%s on it, +%d a day." % [int(st["tiles"]), int(st["stations"]), "" if int(st["stations"]) == 1 else "s", int(st["bonus"])])
+            detail_label.add_theme_color_override("font_color", Style.GOOD)
+        else:
+            lines.append("Closed: %d tiles laid, no warehouse beside the line." % int(st["tiles"]))
+            detail_label.add_theme_color_override("font_color", Style.WARN)
     else:
         title_label.text = "Free ground at (%d, %d)" % [x, y]
         lines.append("Room for a factory.")
@@ -261,9 +283,14 @@ func _build_actions(b: Dictionary, def: Dictionary) -> void:
     var fix: int = state.repair_cost(uid)
     if fix > 0:
         var rb := Button.new()
-        rb.text = "Repair %s" % Style.money0(fix)
+        var fm: Dictionary = Crisis.repair_materials(state, b)
+        rb.text = "Repair %s%s" % [Style.money0(fix), (" + " + Style.items_text(fm, state.data["resources"])) if not fm.is_empty() else ""]
         rb.tooltip_text = "Bring it back to full health. Costs %d%% of its build price for full damage, less for a little." % int(round(float(state.data["crisis"].get("damage", {}).get("repair_rate", 0.5)) * 100.0))
-        rb.disabled = fix > state.money_cents
+        var fshort: bool = false
+        for fr in fm:
+            if state.stock(fr) < int(fm[fr]):
+                fshort = true
+        rb.disabled = fix > state.money_cents or fshort
         rb.pressed.connect(func() -> void: repair_requested.emit(uid))
         actions.add_child(rb)
     if def["kind"] != "storage":
@@ -336,6 +363,8 @@ static func reason_text(reason: String) -> String:
         "out_of_bounds": return "outside the map."
         "not_available_yet": return "not available yet."
         "storage_full": return "there is no room in storage."
+        "railhead_tile": return "that is a gate: the line has to start next to it."
+        "missing_materials": return "you are short of goods."
         "storage_in_use": return "your stock would no longer fit without it."
         "insufficient_funds": return "not enough cash."
         "alien_here": return "a creature is standing there."

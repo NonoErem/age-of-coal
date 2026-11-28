@@ -22,6 +22,7 @@ func check(cond: bool, label: String) -> void:
 
 func data_with(base_storage: int = 250) -> Dictionary:
     var gd: Dictionary = DataLoader.load_game_data()
+    DataLoader.relax(gd)
     var out: Dictionary = gd.duplicate()
     out["balance"] = gd["balance"].duplicate(true)
     out["balance"]["trend_volatility"] = 0.0
@@ -76,7 +77,7 @@ func _init() -> void:
     var w1: Dictionary = gs.build("warehouse", free_tile(gd).x, free_tile(gd).y)
     check(w1["ok"] and gs.capacity() == 750, "a warehouse adds 500 units")
     var w2_cost: int = gs.build_cost("warehouse")
-    check(w2_cost == 88000, "the next one costs 10%% more ($880, got %d)" % w2_cost)
+    check(w2_cost == int(round(float(gd["buildings"]["warehouse"]["build_cost"]) * 1.1)), "the next one costs 10%% more (got %d)" % w2_cost)
     var coal: Vector2i = coal_tile(gd)
     check(gs.build("warehouse", coal.x, coal.y)["reason"] == "deposit_tile_reserved", "warehouses go on free ground, not on deposits")
     gs.build("warehouse", free_tile(gd, 1).x, free_tile(gd, 1).y)
@@ -171,14 +172,16 @@ func _init() -> void:
     var start_money: int = gs.money_cents
     var r1: Dictionary = gs.build("coal_mine", dm.x, dm.y)
     var uid: int = int(r1["uid"])
-    check(gs.demolish_refund(uid) == 60000, "the refund is 30%% of what was paid, land included ($600 of $2,000)")
+    var paid: int = int(gd["buildings"]["coal_mine"]["build_cost"]) + int(gd["map"]["deposits"]["coal_2"]["land_cost"])
+    var back: int = int(round(float(paid) * 0.3))
+    check(gs.demolish_refund(uid) == back and paid == int(r1["cost"]), "the refund is 30%% of what was paid, land included (%d of %d)" % [back, paid])
     var d1: Dictionary = gs.demolish(uid)
-    check(d1["ok"] and d1["refund"] == 60000 and gs.buildings.is_empty() and start_money - gs.money_cents == 140000, "demolishing removes it and refunds 30%% (net cost $1,400)")
-    check(gs.check_placement("coal_mine", dm.x, dm.y) == "" and gs.build_cost("coal_mine", "coal_2") == 200000, "the tile is free again and the price is back to normal")
+    check(d1["ok"] and d1["refund"] == back and gs.buildings.is_empty() and start_money - gs.money_cents == paid - back, "demolishing removes it and refunds 30%% (net cost %d)" % (paid - back))
+    check(gs.check_placement("coal_mine", dm.x, dm.y) == "" and gs.build_cost("coal_mine", "coal_2") == paid, "the tile is free again and the price is back to normal")
     for _i in 3:
         var rr: Dictionary = gs.build("coal_mine", dm.x, dm.y)
         gs.demolish(int(rr["uid"]))
-    check(start_money - gs.money_cents == 4 * 140000, "building and demolishing in a loop only loses money (Sam)")
+    check(start_money - gs.money_cents == 4 * (paid - back), "building and demolishing in a loop only loses money (Sam)")
     check(gs.demolish(9999)["reason"] == "unknown_building", "an unknown building is refused")
 
     gd = data_with(100000)

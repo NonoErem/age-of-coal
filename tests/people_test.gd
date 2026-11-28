@@ -27,6 +27,7 @@ func near(a: float, b: float, eps: float = 0.0005) -> bool:
 
 func data() -> Dictionary:
     var d: Dictionary = DataLoader.load_game_data()
+    DataLoader.relax(d)
     d["events"]["chance_per_day"] = 0.0
     d["crisis"]["aliens"]["spawn_base"] = 0.0
     d["crisis"]["aliens"]["spawn_growth_per_day"] = 0.0
@@ -280,13 +281,13 @@ func _init() -> void:
 
     print("Saving")
     var s: Dictionary = gh.to_dict()
-    check(int(s["version"]) == 11 and s.has("people"), "saves are version 11 with people")
+    check(int(s["version"]) == 12 and s.has("people"), "saves are version 12 with people")
     var gx = GameState.new(data(), 1)
     check(gx.load_dict(s), "it loads")
     check(gx.people == gh.people and gx.stock("food") == gh.stock("food") and Production.current_upkeep(gx) == Production.current_upkeep(gh), "same people, food and upkeep after loading")
     var gy = GameState.new(data(), 1)
     var old: Dictionary = s.duplicate(true)
-    old["version"] = 10
+    old["version"] = 11
     check(not gy.load_dict(old), "an older save is refused")
 
     print("%d checks, %d failed" % [checks, failures])

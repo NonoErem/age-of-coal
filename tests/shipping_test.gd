@@ -23,6 +23,7 @@ func check(cond: bool, label: String) -> void:
 
 func game() -> Object:
     var d: Dictionary = DataLoader.load_game_data()
+    DataLoader.relax(d)
     d["events"]["chance_per_day"] = 0.0
     d["crisis"]["aliens"]["spawn_base"] = 0.0
     d["crisis"]["aliens"]["spawn_growth_per_day"] = 0.0
@@ -79,6 +80,7 @@ func _init() -> void:
 
     print("Before the landing there is no limit and nothing changes")
     var d: Dictionary = DataLoader.load_game_data()
+    DataLoader.relax(d)
     d["events"]["chance_per_day"] = 0.0
     d["balance"]["base_storage"] = 100000
     var g4 = GameState.new(d, 4)

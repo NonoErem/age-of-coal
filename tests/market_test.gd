@@ -22,6 +22,7 @@ func check(cond: bool, label: String) -> void:
 ## Same data, but with the random trend switched off so timing tests are clean.
 func neutral_data() -> Dictionary:
     var gd: Dictionary = DataLoader.load_game_data()
+    DataLoader.relax(gd)
     var bal: Dictionary = gd["balance"].duplicate(true)
     bal["trend_volatility"] = 0.0
     bal["trend_reversion"] = 0.0
@@ -111,6 +112,8 @@ func _init() -> void:
     check(gs.market.reference_price("coal") > 1.39 * gs.market.base_price("coal"), "and the contract reference price follows it")
 
     var gd: Dictionary = DataLoader.load_game_data()
+
+    DataLoader.relax(gd)
     gs = GameState.new(gd, 7)
     var lo: float = 99.0
     var hi: float = 0.0

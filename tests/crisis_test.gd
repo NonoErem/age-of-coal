@@ -24,6 +24,7 @@ func check(cond: bool, label: String) -> void:
 
 func data() -> Dictionary:
     var d: Dictionary = DataLoader.load_game_data()
+    DataLoader.relax(d)
     d["events"]["chance_per_day"] = 0.0
     return d
 

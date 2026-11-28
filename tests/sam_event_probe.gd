@@ -11,6 +11,7 @@ const MarketEvents = preload("res://sim/market_events.gd")
 
 func run_case(amount: int, anticipation: float, wait_days: int) -> float:
     var gd: Dictionary = DataLoader.load_game_data()
+    DataLoader.relax(gd)
     gd = gd.duplicate()
     gd["balance"] = gd["balance"].duplicate(true)
     gd["balance"]["trend_volatility"] = 0.0

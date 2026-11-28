@@ -21,7 +21,7 @@ func check(cond: bool, label: String) -> void:
 
 
 func make_view(w: float, h: float):
-    var gs = GameState.new(DataLoader.load_game_data(), 3)
+    var gs = GameState.new(DataLoader.relax(DataLoader.load_game_data()), 3)
     var mv = MapView.new()
     mv.setup(gs)
     mv.size = Vector2(w, h)
@@ -58,6 +58,7 @@ func covers_view(mv) -> bool:
 func _init() -> void:
     print("Map size")
     var gd: Dictionary = DataLoader.load_game_data()
+    DataLoader.relax(gd)
     check(int(gd["map"]["width"]) == 40 and int(gd["map"]["height"]) == 24 and gd["map"]["deposits"].size() == 40, "the map is 40 x 24 tiles with 40 deposits (26 visible, 14 hidden)")
     var inside: bool = true
     for id in gd["map"]["deposits"]:

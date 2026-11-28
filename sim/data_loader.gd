@@ -19,6 +19,15 @@ static func load_json_optional(path: String) -> Variant:
     return load_json(path)
 
 
+## For tests and sandbox games that are not about building materials or the shipping limit:
+## buildings cost cash only, and there is no limit on shipping before the landing.
+static func relax(data: Dictionary) -> Dictionary:
+    data["balance"]["build_materials"] = false
+    data["balance"]["shipping"]["base_cap"] = -1
+    data["balance"]["start_inventory"] = {"coal": 50, "iron_ore": 20}
+    return data
+
+
 static func load_game_data(dir: String = "res://data") -> Dictionary:
     var map: Variant = load_json(dir + "/map.json")
     var map_out: Dictionary = {}
@@ -201,6 +210,11 @@ static func validate(data: Dictionary) -> Array:
             for res_id in bd.get("ammo", {}):
                 if not resources.has(res_id):
                     errors.append("building %s: unknown ammunition '%s'" % [id, res_id])
+        for mres in bd.get("materials", {}):
+            if not resources.has(mres) or int(bd["materials"][mres]) < 1:
+                errors.append("building %s: materials must name known goods and units of at least 1 ('%s')" % [id, mres])
+        if bd.get("kind", "") == "track" and not bd.get("materials", {}).has("rails"):
+            errors.append("building %s: track must take rails" % id)
         if int(bd.get("crew", -1)) < 0:
             errors.append("building %s: crew must be 0 or more" % id)
         if bd.get("kind", "") == "shelter" and int(bd.get("housing", 0)) < 1:
@@ -213,6 +227,32 @@ static func validate(data: Dictionary) -> Array:
             for res_id in bd.get("supplies", {}):
                 if not resources.has(res_id):
                     errors.append("building %s: unknown supply '%s'" % [id, res_id])
+    var sh: Dictionary = data["balance"].get("shipping", {})
+    for key in ["base_cap", "station_bonus", "max_stations"]:
+        if not sh.has(key):
+            errors.append("balance shipping: '%s' is missing" % key)
+    if sh.has("base_cap") and int(sh["base_cap"]) != -1 and int(sh["base_cap"]) < 1:
+        errors.append("balance shipping: base_cap must be at least 1 (or -1 for no limit)")
+    var heads: Array = data["map"].get("railheads", [])
+    var seen_heads: Dictionary = {}
+    for g in heads:
+        var gx: int = int(g.get("x", -1))
+        var gy: int = int(g.get("y", -1))
+        if gx != 0 and gy != 0 and gx != int(data["map"]["width"]) - 1 and gy != int(data["map"]["height"]) - 1:
+            errors.append("railhead %s is not on the edge of the map" % str(g.get("id", "?")))
+        if int(g.get("bonus", 0)) < 1:
+            errors.append("railhead %s needs a bonus of at least 1" % str(g.get("id", "?")))
+        if seen_heads.has(Vector2i(gx, gy)):
+            errors.append("two railheads on tile %d,%d" % [gx, gy])
+        seen_heads[Vector2i(gx, gy)] = true
+        for dep_key in data["map"]["deposits"]:
+            var dep: Dictionary = data["map"]["deposits"][dep_key]
+            if int(dep["x"]) == gx and int(dep["y"]) == gy:
+                errors.append("railhead %s sits on a deposit" % str(g.get("id", "?")))
+    if sh.has("base_cap") and int(sh["base_cap"]) >= 0 and heads.is_empty():
+        errors.append("map: with a shipping limit there must be at least one railhead to raise it")
+    if float(data["balance"].get("tools", {}).get("wear_per_worker_day", -1.0)) < 0.0:
+        errors.append("balance tools: wear_per_worker_day is missing or negative")
     var pp: Dictionary = data["balance"].get("people", {})
     for key in ["wage_share", "ration", "spoil_per_day", "hunger_leave", "arrivals_share", "arrivals_min", "base_food_storage"]:
         if not pp.has(key):
