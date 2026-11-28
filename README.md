@@ -351,7 +351,7 @@ There is no end. Everything grows with "crisis years" since the landing, until t
   holds until the collapse phase (about day 750 to 900).
 - **Easier on the eyes.** The interface palette (ui/style.gd) was darkened and warmed: paper from #efe6d2 to #cdc3aa, the map sheet from near white (#faf5e8) to #ddd4bc, the desk from #b8ab8e to #8f8469, ink slightly darker for contrast. Every screen takes its colours from that file.
 - `"enabled": false` in crisis.json gives back the game without the invasion.
-- Order of a day: crews are filled, production, upkeep, standing orders, rules, rivals, market, then the new day: crisis (searchlights burn, defenses fire, creatures move and attack, new ones land), your people (food spoils, they eat, the hungry and homeless leave, newcomers arrive), crews for tomorrow, events, contracts.
+- Order of a day: crews are filled, production, upkeep, rivals, market, then the new day: standing orders and rules (at dawn, against the new day's shipping allowance, which they share with your hand trades), crisis (searchlights burn, defenses fire, creatures move and attack, new ones land), your people (food spoils, they eat, the hungry and homeless leave, newcomers arrive), crews for tomorrow, events, contracts.
 - Saves: version 11 (older saves are refused, as before).
 
 ## Not built yet

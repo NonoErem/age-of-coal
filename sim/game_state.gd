@@ -428,19 +428,21 @@ func sell_company(id: String) -> Dictionary:
 # ---------- clock ----------
 
 func advance_day() -> void:
-    # Order of a day: production -> upkeep -> standing orders -> rules -> rival companies -> market (prices recover, presence updates) -> new day -> crisis (defenses fire, creatures move and attack, new ones land) -> market events -> price history -> contracts -> rivals take offers.
+    # Order of a day: production -> upkeep -> rival companies -> market (prices recover, presence updates) -> new day -> standing orders and rules (at dawn, against the new day's shipping allowance) -> crisis (defenses fire, creatures move and attack, new ones land) -> market events -> price history -> contracts -> rivals take offers.
     # Still to come: events before the market; transport and a bankruptcy check.
     events = []
     people_news = []
     People.staff(self)
     last_report = Production.run_day(self)
     money_cents -= int(last_report["upkeep_cents"])
-    StandingOrders.run_day(self)
-    Rules.run_day(self)
     Companies.run_day(self)
     market.advance_day(rng, _net_surplus(last_report))
     day += 1
     Crisis.apply_market(self)
+    # Automation trades at dawn, against the new day's shipping allowance, which you share with it all day:
+    # what it ships is gone from the allowance you see, so hand trading cannot add a second full limit on top.
+    StandingOrders.run_day(self)
+    Rules.run_day(self)
     Crisis.run_day(self)        # overnight: searchlights burn, defenses fire, creatures move and attack, new ones land
     People.run_day(self)        # food spoils, your people eat, the hungry and homeless leave, newcomers arrive
     People.staff(self)          # tomorrow's crews, so the interface shows them
