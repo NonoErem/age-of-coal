@@ -196,7 +196,8 @@ func _init() -> void:
     check(not gdf.alien_news.any(func(n: Dictionary) -> bool: return n["kind"] == "no_ammo"), "once, not every day")
     gdf.inventory["munitions"] = 5
     gdf.advance_day()
-    check(nest["status"] == "firing" and gdf.stock("munitions") == 4 and int(gdf.aliens[0]["hp"]) == 10, "with munitions it fires: 30 damage for one munition")
+    var hit30: int = int(round(30.0 * Crisis.aim(gdf, int(nest["x"]), int(nest["y"]))))
+    check(nest["status"] == "firing" and gdf.stock("munitions") == 4 and int(gdf.aliens[0]["hp"]) == 40 - hit30 and hit30 < 30 and hit30 >= 15, "with munitions it fires: 30 damage for one munition, a little less in the dusk (%d)" % hit30)
     gdf.advance_day()
     check(gdf.aliens.is_empty() and int(gdf.crisis_stats["kills"]) == 1 and gdf.alien_news.any(func(n: Dictionary) -> bool: return n["kind"] == "killed"), "and kills the crawler")
     gdf.advance_day()
