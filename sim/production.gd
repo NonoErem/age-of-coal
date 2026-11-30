@@ -122,6 +122,7 @@ static func _run_extractor(state, b: Dictionary, def: Dictionary, produced: Dict
             carry[res] = maxf(0.0, float(carry[res]) - float(whole))
             dep["remaining"] = int(dep["remaining"]) - whole
             _add(state.inventory, res, whole)
+            state.note(res, "made", whole)
             _add(produced, res, whole)
     if int(dep["remaining"]) <= 0:
         b["status"] = STATUS_DEPLETED
@@ -170,10 +171,12 @@ static func _run_factory(state, b: Dictionary, def: Dictionary, produced: Dictio
         return
     for res in inputs:
         _add(state.inventory, res, -int(inputs[res]) * batches)
+        state.note(res, "factories", -int(inputs[res]) * batches)
         _add(consumed, res, int(inputs[res]) * batches)
     var outputs: Dictionary = def["outputs"]
     for res in outputs:
         _add(state.inventory, res, int(outputs[res]) * batches)
+        state.note(res, "made", int(outputs[res]) * batches)
         _add(produced, res, int(outputs[res]) * batches)
     b["status"] = STATUS_RUNNING
     b["missing"] = []

@@ -248,6 +248,7 @@ static func is_damaged(state, b: Dictionary) -> bool:
     return int(b.get("health", max_health(state, b))) < max_health(state, b)
 
 
+## Repairing with money: a share of the building's money price, as much as of its health lost.
 static func repair_cost(state, b: Dictionary) -> int:
     var mx: int = max_health(state, b)
     var lost: int = mx - int(b.get("health", mx))
@@ -260,7 +261,7 @@ static func repair_cost(state, b: Dictionary) -> int:
     return int(ceil(full * (1.0 - share * labour_discount(state, int(b["x"]), int(b["y"])))))
 
 
-## The goods a repair takes from your stock: the same share of the building's materials as of its health lost.
+## Repairing with goods instead: the same share of its goods price (at least one of each), and no money.
 static func repair_materials(state, b: Dictionary) -> Dictionary:
     var out: Dictionary = {}
     if not state.uses_materials():
@@ -276,24 +277,27 @@ static func repair_materials(state, b: Dictionary) -> Dictionary:
     return out
 
 
-static func repair(state, uid: int) -> Dictionary:
+## pay = "money" or "goods", like building.
+static func repair(state, uid: int, pay: String = "money") -> Dictionary:
     var b: Dictionary = state.building_by_uid(uid)
     if b.is_empty():
         return {"ok": false, "reason": "unknown_building"}
     var cost: int = repair_cost(state, b)
     if cost <= 0:
         return {"ok": false, "reason": "not_damaged"}
-    var need: Dictionary = repair_materials(state, b)
-    var short: Dictionary = {}
-    for res in need:
-        if state.stock(res) < int(need[res]):
-            short[res] = int(need[res]) - state.stock(res)
-    if not short.is_empty():
-        return {"ok": false, "reason": "missing_materials", "missing": short, "cost": cost}
-    if cost > state.money_cents:
+    var need: Dictionary = {}
+    if pay == "goods":
+        if not state.uses_materials():
+            return {"ok": false, "reason": "no_goods_price"}
+        need = repair_materials(state, b)
+        cost = 0
+        var short: Dictionary = state.missing_of(need)
+        if not short.is_empty():
+            return {"ok": false, "reason": "missing_materials", "missing": short, "cost": 0}
+    elif cost > state.money_cents:
         return {"ok": false, "reason": "insufficient_funds", "cost": cost}
     for res in need:
-        state.inventory[res] = state.stock(res) - int(need[res])
+        state.take(res, int(need[res]), "building")
     state.money_cents -= cost
     b["health"] = max_health(state, b)
     var def: Dictionary = state.data["buildings"][b["type"]]
@@ -302,7 +306,7 @@ static func repair(state, uid: int) -> Dictionary:
     else:
         b["status"] = STATUS_READY if holds_post(str(def["kind"])) else "built"
     state.crisis_stats["repairs_cents"] = int(state.crisis_stats["repairs_cents"]) + cost
-    return {"ok": true, "cost": cost, "materials": need}
+    return {"ok": true, "cost": cost, "materials": need, "pay": pay}
 
 
 # ---------- the daily step ----------
@@ -311,10 +315,13 @@ static func _dist(ax: int, ay: int, bx: int, by: int) -> int:
     return maxi(absi(ax - bx), absi(ay - by))
 
 
+## The creatures go for the nearest real building. Walls are not a goal: they are what stands in the way.
 static func _nearest_building(state, x: int, y: int) -> Dictionary:
     var best: Dictionary = {}
     var best_d: int = 1 << 30
     for b in state.buildings:
+        if str(state.data["buildings"][b["type"]]["kind"]) == "wall":
+            continue
         var d: int = _dist(x, y, int(b["x"]), int(b["y"]))
         if d < best_d:
             best_d = d
@@ -329,7 +336,8 @@ static func run_day(state) -> void:
     if not landed(state):
         return
     _defenses_fire(state)
-    _aliens_act(state)
+    var hits: Dictionary = _aliens_act(state)
+    _walls_mend(state, hits)
     _spawn(state)
 
 
@@ -379,7 +387,7 @@ static func _defenses_fire(state) -> void:
                 state.alien_news.append({"kind": "no_ammo", "uid": b["uid"], "type": b["type"], "x": b["x"], "y": b["y"]})
             continue
         for res in ammo:
-            state.inventory[res] = state.stock(res) - int(ammo[res])
+            state.take(res, int(ammo[res]), "ammunition")
             state.crisis_stats["ammo_used"] = int(state.crisis_stats["ammo_used"]) + int(ammo[res])
         b["status"] = STATUS_FIRING
         b["ammo_warned"] = false
@@ -390,9 +398,11 @@ static func _defenses_fire(state) -> void:
     state.aliens = state.aliens.filter(func(a: Dictionary) -> bool: return int(a["hp"]) > 0)
 
 
-static func _aliens_act(state) -> void:
-    var hits: Dictionary = {}   # uid -> damage taken today
+## Returns uid -> damage taken today.
+static func _aliens_act(state) -> Dictionary:
+    var hits: Dictionary = {}
     var leaving: Array = []
+    var walls: Dictionary = wall_tiles(state)
     for a in state.aliens:
         a["age"] = int(a["age"]) + 1
         var target: Dictionary = _nearest_building(state, int(a["x"]), int(a["y"]))
@@ -404,17 +414,29 @@ static func _aliens_act(state) -> void:
         else:
             tx = int(target["x"])
             ty = int(target["y"])
-        for _step in int(a["speed"]):
-            var d: int = _dist(int(a["x"]), int(a["y"]), tx, ty)
-            if d <= (1 if not target.is_empty() else 0):
-                break
-            a["x"] = int(a["x"]) + signi(tx - int(a["x"]))
-            a["y"] = int(a["y"]) + signi(ty - int(a["y"]))
+        var reach: int = 1 if not target.is_empty() else 0
+        if walls.is_empty():
+            for _step in int(a["speed"]):
+                if _dist(int(a["x"]), int(a["y"]), tx, ty) <= reach:
+                    break
+                a["x"] = int(a["x"]) + signi(tx - int(a["x"]))
+                a["y"] = int(a["y"]) + signi(ty - int(a["y"]))
+        else:
+            # Walls: walk round them if there is a way; if not, break through the one that stands in the way.
+            var route: Dictionary = _route(state, walls, int(a["x"]), int(a["y"]), tx, ty, reach)
+            var path: Array = route["path"]
+            for i in mini(int(a["speed"]), path.size()):
+                a["x"] = path[i].x
+                a["y"] = path[i].y
+            if not target.is_empty() and not bool(route["found"]) and not route["wall"].is_empty():
+                target = route["wall"]
+                tx = int(target["x"])
+                ty = int(target["y"])
         if target.is_empty():
             if int(a["age"]) >= int(cfg(state)["aliens"]["roam_days"]):
                 leaving.append(a)
             continue
-        if _dist(int(a["x"]), int(a["y"]), tx, ty) <= 1:
+        if _dist(int(a["x"]), int(a["y"]), tx, ty) <= 1 and _touches(state, walls, int(a["x"]), int(a["y"]), tx, ty):
             var uid: int = int(target["uid"])
             var was_whole: bool = not is_damaged(state, target)
             target["health"] = int(target.get("health", max_health(state, target))) - int(a["attack"])
@@ -426,9 +448,95 @@ static func _aliens_act(state) -> void:
                 state.alien_news.append({"kind": "attacked", "uid": uid, "type": target["type"], "x": target["x"], "y": target["y"], "alien": a["type"]})
             if int(target["health"]) <= 0:
                 _destroy(state, target, str(a["type"]))
+                walls.erase(state.tile_key(int(target["x"]), int(target["y"])))
     for a in leaving:
         state.aliens.erase(a)
         state.alien_news.append({"kind": "left", "alien": a["type"]})
+    return hits
+
+
+## Every wall on the map: tile key -> building.
+static func wall_tiles(state) -> Dictionary:
+    var out: Dictionary = {}
+    for b in state.buildings:
+        if str(state.data["buildings"][b["type"]]["kind"]) == "wall":
+            out[state.tile_key(int(b["x"]), int(b["y"]))] = b
+    return out
+
+
+const _STEPS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
+
+
+## The shortest walk from (sx, sy) to within `reach` tiles of (tx, ty) that never crosses a wall
+## (nor slips diagonally between two). Returns {found, path (tiles after the start), wall}:
+## with no way round, the path leads to the wall closest to the goal, which the creature then attacks.
+static func _route(state, walls: Dictionary, sx: int, sy: int, tx: int, ty: int, reach: int) -> Dictionary:
+    var w: int = int(state.data["map"]["width"])
+    var h: int = int(state.data["map"]["height"])
+    var start := Vector2i(sx, sy)
+    var parent: Dictionary = {start: start}
+    var depth: Dictionary = {start: 0}
+    var queue: Array = [start]
+    var head: int = 0
+    var goal := Vector2i(-1, -1)
+    var best_wall: Dictionary = {}
+    var best_from := Vector2i(-1, -1)
+    var best_score: int = 1 << 30
+    while head < queue.size():
+        var p: Vector2i = queue[head]
+        head += 1
+        if _dist(p.x, p.y, tx, ty) <= reach and (reach == 0 or _touches(state, walls, p.x, p.y, tx, ty)):
+            goal = p
+            break
+        for d in _STEPS:
+            var n: Vector2i = p + d
+            if n.x < 0 or n.y < 0 or n.x >= w or n.y >= h:
+                continue
+            var nk: String = state.tile_key(n.x, n.y)
+            if walls.has(nk):
+                # A wall the creature could hit from here: remember the one nearest the goal.
+                var score: int = _dist(n.x, n.y, tx, ty) * 1000 + int(depth[p])
+                if score < best_score and _touches(state, walls, p.x, p.y, n.x, n.y):
+                    best_score = score
+                    best_wall = walls[nk]
+                    best_from = p
+                continue
+            if d.x != 0 and d.y != 0 and walls.has(state.tile_key(p.x + d.x, p.y)) and walls.has(state.tile_key(p.x, p.y + d.y)):
+                continue
+            if parent.has(n):
+                continue
+            parent[n] = p
+            depth[n] = int(depth[p]) + 1
+            queue.append(n)
+    var found: bool = goal.x >= 0
+    var end: Vector2i = goal if found else best_from
+    var path: Array = []
+    if end.x >= 0:
+        var c: Vector2i = end
+        while c != start:
+            path.push_front(c)
+            c = parent[c]
+    return {"found": found, "path": path, "wall": {} if found else best_wall}
+
+
+## Can a creature at (ax, ay) reach (bx, by) next to it? Not diagonally between two walls that touch at a corner.
+static func _touches(state, walls: Dictionary, ax: int, ay: int, bx: int, by: int) -> bool:
+    if walls.is_empty() or ax == bx or ay == by:
+        return true
+    return not (walls.has(state.tile_key(bx, ay)) and walls.has(state.tile_key(ax, by)))
+
+
+## Walls mend themselves on the days nothing hits them, for free.
+static func _walls_mend(state, hits: Dictionary) -> void:
+    for b in state.buildings:
+        var def: Dictionary = state.data["buildings"][b["type"]]
+        if str(def["kind"]) != "wall" or hits.has(int(b["uid"])):
+            continue
+        var mx: int = max_health(state, b)
+        if int(b["health"]) < mx:
+            b["health"] = mini(mx, int(b["health"]) + int(def.get("mend_per_day", 0)))
+            if int(b["health"]) >= mx:
+                b["status"] = "built"
 
 
 static func _destroy(state, b: Dictionary, by: String) -> void:
@@ -443,7 +551,7 @@ static func _destroy(state, b: Dictionary, by: String) -> void:
             if str(state.data["resources"][res].get("store", "")) == "granary":
                 var over_food: int = state.stock(res) - state.room_total(res)
                 if over_food > 0:
-                    state.inventory[res] = state.stock(res) - over_food
+                    state.take(res, over_food, "lost")
                     lost[res] = over_food
     if str(def["kind"]) == "storage":
         # What no longer fits is lost with the warehouse, biggest stacks first.
@@ -458,7 +566,7 @@ static func _destroy(state, b: Dictionary, by: String) -> void:
             if big == "" or int(state.inventory[big]) <= 0:
                 break
             var take: int = mini(over, maxi(1, int(state.inventory[big]) / 4))
-            state.inventory[big] = int(state.inventory[big]) - take
+            state.take(big, take, "lost")
             lost[big] = int(lost.get(big, 0)) + take
             over -= take
     state.alien_news.append({"kind": "destroyed", "uid": b["uid"], "type": b["type"], "x": b["x"], "y": b["y"], "alien": by, "lost": lost})
@@ -698,7 +806,7 @@ static func _lights_burn(state) -> void:
                 ok = false
         if ok:
             for res in need:
-                state.inventory[res] = state.stock(res) - int(need[res])
+                state.take(res, int(need[res]), "searchlights")
             b["status"] = STATUS_LIT
         else:
             if str(b.get("status", "")) != STATUS_NO_SUPPLIES:
@@ -748,6 +856,8 @@ static func reason_text(reason: String) -> String:
             return "it is not damaged."
         "insufficient_funds":
             return "not enough money."
+        "no_goods_price":
+            return "it cannot be paid for with goods."
         "missing_materials":
             return "short of the goods it needs."
         "unknown_building":

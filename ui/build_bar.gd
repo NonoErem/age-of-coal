@@ -9,12 +9,16 @@ const Crisis = preload("res://sim/crisis.gd")
 
 signal tool_selected(building_id: String)
 signal survey_selected(level: int)
+signal pay_changed(pay: String)
 
 var state
 var buttons: Dictionary = {}
 var survey_buttons: Dictionary = {}   # level -> Button
 var group: ButtonGroup
 var group_labels: Array = []
+var pay: String = "money"      # "money" or "goods": which price the buttons show and the map charges
+var pay_tabs: TabBar           # added above the bar by the main scene
+const SHORT_GOODS := {"copper_ingot": "copper", "machinery": "mach.", "limestone": "lime"}
 const COMPACT_BELOW := 1000.0   # narrower than this: no group labels, tighter buttons
 
 
@@ -22,10 +26,18 @@ func setup(p_state) -> void:
     state = p_state
     add_theme_constant_override("h_separation", 4)
     add_theme_constant_override("v_separation", 4)
+    pay_tabs = TabBar.new()
+    pay_tabs.add_tab("Build with money")
+    pay_tabs.add_tab("Build with goods")
+    pay_tabs.set_tab_tooltip(0, "Pay the money price. It rises 10% for each building of the kind you own, and mines pay for their land.")
+    pay_tabs.set_tab_tooltip(1, "Pay with goods from your stock only: steel, tools, machinery, copper, rails, limestone. The goods price never changes. A mine's land is still bought with money.")
+    pay_tabs.add_theme_font_size_override("font_size", 13)
+    pay_tabs.tab_changed.connect(func(i: int) -> void: set_pay("goods" if i == 1 else "money"))
+    pay_tabs.visible = state.uses_materials()
     group = ButtonGroup.new()
     group.allow_unpress = true
     var defs: Dictionary = state.data["buildings"]
-    var groups: Dictionary = {"extractor": ["extractor"], "factory": ["factory"], "storage": ["storage"], "defense": ["defense", "light"], "shelter": ["shelter", "granary"], "track": ["track"]}
+    var groups: Dictionary = {"extractor": ["extractor"], "factory": ["factory"], "storage": ["storage"], "defense": ["defense", "light", "wall"], "shelter": ["shelter", "granary"], "track": ["track"]}
     for kind in ["extractor", "factory", "storage", "defense", "shelter", "track"]:
         var label := Label.new()
         label.text = {"extractor": "Mines", "factory": "Factories", "storage": "Storage", "defense": "Defenses", "shelter": "People", "track": "Rail"}[kind]
@@ -88,6 +100,28 @@ func _fit() -> void:
     add_theme_constant_override("h_separation", 2 if compact else 4)
 
 
+func set_pay(mode: String) -> void:
+    if mode == "goods" and not state.uses_materials():
+        mode = "money"
+    pay = mode
+    pay_tabs.current_tab = 1 if pay == "goods" else 0
+    for level in survey_buttons:
+        survey_buttons[level].visible = pay == "money"   # surveys are paid in money only
+    refresh()
+    pay_changed.emit(pay)
+
+
+## Goods in a few words, for a button.
+func goods_short(items: Dictionary) -> String:
+    var parts: Array = []
+    for r in items:
+        var word: String = str(SHORT_GOODS.get(r, str(state.data["resources"][r]["name"]).to_lower()))
+        if int(items[r]) == 1 and word.ends_with("s"):
+            word = word.left(word.length() - 1)
+        parts.append("%d %s" % [int(items[r]), word])
+    return " ".join(parts)
+
+
 func _on_toggled(id: String, on: bool) -> void:
     tool_selected.emit(id if on else "")
 
@@ -136,22 +170,29 @@ func refresh() -> void:
         var b: Button = buttons[id]
         var need: Dictionary = state.build_materials(id)
         var short: Dictionary = state.missing_materials(id)
-        b.text = "%s\n%s" % [str(def.get("short_name", def["name"])), Style.money0(cost)]
+        var goods: bool = pay == "goods"
+        b.text = "%s\n%s" % [str(def.get("short_name", def["name"])), goods_short(need) if goods else Style.money0(cost)]
         var tip: Array = [str(def["name"])]
-        tip.append("Cost %s (+%d%% for each you already own), plus the land price on a deposit" % [Style.money0(cost), int(round(float(state.data["balance"]["cost_growth_per_owned"]) * 100.0))])
-        if not need.is_empty():
+        var grow: String = "" if bool(def.get("no_growth", false)) else " (+%d%% for each you already own)" % int(round(float(state.data["balance"]["cost_growth_per_owned"]) * 100.0))
+        tip.append("With money: %s%s%s" % [Style.money0(cost), grow, ", plus the land" if def["kind"] == "extractor" else ""])
+        if state.uses_materials() and not need.is_empty():
             var parts: Array = []
             for r in need:
                 parts.append("%d %s (you have %d)" % [int(need[r]), str(res[r]["name"]).to_lower(), state.stock(r)])
-            tip.append("Goods used up: " + ", ".join(parts))
-            if not short.is_empty():
+            tip.append("With goods: " + ", ".join(parts) + (", plus the land in money" if def["kind"] == "extractor" else ", and no money") + ". Always the same")
+            if goods and not short.is_empty():
                 tip.append("Short of: " + Style.items_text(short, res))
         if int(def.get("crew", 0)) > 0:
             tip.append("Needs a crew of %d. Short of workers, it works in proportion" % int(def["crew"]))
         if Crisis.enabled(state):
             tip.append("Once the creatures land, hired labour gets cheaper on ground your supplied defenses protect, but fewer come every year")
-        tip.append("Upkeep %s a day (%s when idle)" % [Style.money(int(def["upkeep_per_day"])), Style.money(int(round(float(def["upkeep_per_day"]) * idle)))])
-        if def["kind"] == "track":
+        if int(def["upkeep_per_day"]) > 0:
+            tip.append("Upkeep %s a day (%s when idle)" % [Style.money(int(def["upkeep_per_day"])), Style.money(int(round(float(def["upkeep_per_day"]) * idle)))])
+        if def["kind"] == "wall":
+            tip.append("Creatures cannot cross it: they walk round, and break through only when there is no way round")
+            tip.append("%d health. Mends %d a day on days nothing hits it, for free. No crew, no upkeep" % [int(def["health"]), int(def["mend_per_day"])])
+            tip.append("Click and drag to build a line. Goes on free ground")
+        elif def["kind"] == "track":
             tip.append("One tile of railway. Lay tiles edge to edge from a gate on the map edge, past a warehouse: an open line raises the daily shipping limit")
             tip.append("Click and drag to lay several. Cut or damaged track breaks the line")
         elif def["kind"] == "defense":
@@ -184,7 +225,7 @@ func refresh() -> void:
         if def.get("placeholder", false):
             tip.append("(placeholder numbers, to be confirmed)")
         b.tooltip_text = "\n".join(tip)
-        var can: bool = cost <= state.money_cents and short.is_empty()
+        var can: bool = short.is_empty() if goods else cost <= state.money_cents
         b.add_theme_color_override("font_color", Style.INK if can else Style.BAD)
         b.add_theme_color_override("font_hover_color", Style.INK if can else Style.BAD)
         b.add_theme_color_override("font_pressed_color", Style.INK if can else Style.BAD)

@@ -26,12 +26,11 @@ func _init() -> void:
     print("%-18s %10s %9s %8s %9s" % ["Building", "Net $/day", "Build $", "Payback", "Limit"])
     for id in buildings:
         var b: Dictionary = buildings[id]
-        if b["kind"] == "storage" or b["kind"] == "defense" or ["shelter", "granary", "light", "track"].has(b["kind"]):
+        if b["kind"] == "storage" or b["kind"] == "defense" or ["shelter", "granary", "light", "track", "wall"].has(b["kind"]):
             continue  # they earn nothing: storage holds, defenses protect, shelters house, granaries keep food, searchlights light
         var upkeep: float = float(b["upkeep_per_day"]) / 100.0
         var build: float = float(b["build_cost"]) / 100.0
-        for mres in b.get("materials", {}):
-            build += float(b["materials"][mres]) * float(resources[mres]["base_price"]) / 100.0   # the goods it takes, at base prices
+        # Paid with money. (The goods price is worth about 85% of it at base prices, so paying with goods pays back sooner.)
         var gross: float
         var limit: float
         if b["kind"] == "extractor":

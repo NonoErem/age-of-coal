@@ -5,6 +5,7 @@ extends SceneTree
 var failures: int = 0
 
 
+const Style = preload("res://ui/style.gd")
 const DataLoader = preload("res://sim/data_loader.gd")
 const SaveManager = preload("res://game/save_manager.gd")
 const MarketEvents = preload("res://sim/market_events.gd")
@@ -63,11 +64,12 @@ func _initialize() -> void:
     scene.build_bar.buttons["coal_mine"].button_pressed = true
     check(scene.tool_id == "coal_mine" and scene.map_view.tool_id == "coal_mine", "choosing a building starts build mode")
     scene.select_tile(cx, cy)
-    check("Click to place Coal mine for $1,100.00" in scene.inspector.detail_label.text, "inspector shows the price on a legal tile")
+    var mine_price: int = s.build_cost("coal_mine", "coal_2", cx, cy)
+    check(("Click to place Coal mine for %s" % Style.money(mine_price)) in scene.inspector.detail_label.text, "inspector shows the price on a legal tile")
     scene.select_tile(0, 0)
     check("needs a deposit" in scene.inspector.detail_label.text, "inspector explains an illegal tile")
     scene.map_clicked(cx, cy)
-    check(s.buildings.size() == 1 and s.money_cents == 890000, "clicking a legal tile builds and charges")
+    check(s.buildings.size() == 1 and s.money_cents == 1000000 - mine_price, "clicking a legal tile builds and charges")
     check("Built Coal mine" in scene.event_log.text.get_parsed_text(), "the log records it")
     scene.map_clicked(0, 0)
     check(s.buildings.size() == 1 and "Cannot build" in scene.event_log.text.get_parsed_text(), "a bad click builds nothing and says why")
@@ -152,7 +154,7 @@ func _initialize() -> void:
     scene.set_tool("warehouse")
     scene.map_clicked(12, 7)
     scene.clear_tool()
-    check(s.capacity() == 750 and scene.top_bar.storage_label.text.ends_with("/750") and money_pre - s.money_cents == 30000, "a warehouse placed from the build bar adds 500 units")
+    check(s.capacity() == 750 and scene.top_bar.storage_label.text.ends_with("/750") and money_pre - s.money_cents == int(s.data["buildings"]["warehouse"]["build_cost"]), "a warehouse placed from the build bar adds 500 units")
     scene.market_panel.select_resource("steel")
     scene.market_panel.qty_box.value = 10000
     check(scene.market_panel.buy_button.disabled and "No room" in scene.market_panel.buy_preview.text, "the market warns when a purchase would not fit")

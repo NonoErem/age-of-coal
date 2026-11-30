@@ -39,6 +39,7 @@ var running: bool = false
 var speed: int = 1
 var acc: float = 0.0
 var tool_id: String = ""
+var pay_mode: String = "money"
 var survey_level: int = 0
 var was_negative: bool = false
 var storage_warned: bool = false
@@ -147,6 +148,8 @@ func _build_ui() -> void:
     build_bar.setup(state)
     build_bar.tool_selected.connect(set_tool)
     build_bar.survey_selected.connect(set_survey)
+    build_bar.pay_changed.connect(set_pay)
+    left.add_child(build_bar.pay_tabs)
     left.add_child(build_bar)
 
     # Right: tabs.
@@ -296,6 +299,7 @@ func _replace_state(new_state) -> void:
         remove_child(c)
         c.queue_free()
     tool_id = ""
+    pay_mode = "money"
     survey_level = 0
     running = false
     acc = 0.0
@@ -309,6 +313,15 @@ func _replace_state(new_state) -> void:
 
 func log_message(text: String, kind: String = "info") -> void:
     event_log.add(text, kind, state.day)
+
+
+## "money" or "goods": how the next building is paid for (the two tabs above the build bar).
+func set_pay(mode: String) -> void:
+    pay_mode = mode
+    inspector.pay_mode = mode
+    if survey_level > 0 and mode == "goods":
+        clear_tool()
+    inspector.refresh()
 
 
 func set_tool(id: String) -> void:
@@ -369,10 +382,13 @@ func map_clicked(x: int, y: int) -> void:
     if survey_level > 0:
         _survey_clicked(x, y)
     elif tool_id != "":
-        var r: Dictionary = state.build(tool_id, x, y)
+        var r: Dictionary = state.build(tool_id, x, y, pay_mode)
         var name_text: String = str(state.data["buildings"][tool_id]["name"])
         if r["ok"]:
-            log_message("Built %s at (%d, %d) for %s." % [name_text, x, y, Style.money(int(r["cost"]))], "good")
+            var price: String = Style.money(int(r["cost"]))
+            if pay_mode == "goods":
+                price = Style.items_text(r["materials"], state.data["resources"]) + ((" and %s of land" % Style.money(int(r["cost"]))) if int(r["cost"]) > 0 else "")
+            log_message("Built %s at (%d, %d) for %s." % [name_text, x, y, price], "good")
         elif r["reason"] == "missing_materials":
             log_message("Cannot build %s: short of %s." % [name_text, Style.items_text(r["missing"], state.data["resources"])], "warn")
         elif r["reason"] == "insufficient_funds":
@@ -427,14 +443,16 @@ func demolish_building(uid: int) -> void:
     refresh_all()
 
 
-func repair_building(uid: int) -> void:
+func repair_building(uid: int, pay: String = "money") -> void:
     var b: Dictionary = state.building_by_uid(uid)
     if b.is_empty():
         return
     var name_text: String = str(state.data["buildings"][b["type"]]["name"])
-    var r: Dictionary = state.repair(uid)
+    var r: Dictionary = state.repair(uid, pay)
     if r["ok"]:
-        log_message("Repaired %s at (%d, %d) for %s." % [name_text, int(b["x"]), int(b["y"]), Style.money(int(r["cost"]))], "good")
+        log_message("Repaired %s at (%d, %d) for %s." % [name_text, int(b["x"]), int(b["y"]), Style.items_text(r["materials"], state.data["resources"]) if pay == "goods" else Style.money(int(r["cost"]))], "good")
+    elif str(r["reason"]) == "missing_materials":
+        log_message("Cannot repair %s: short of %s." % [name_text, Style.items_text(r["missing"], state.data["resources"])], "warn")
     else:
         log_message("Cannot repair %s: %s" % [name_text, Crisis.reason_text(str(r["reason"]))], "warn")
     refresh_all()

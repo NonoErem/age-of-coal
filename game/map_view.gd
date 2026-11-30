@@ -247,7 +247,7 @@ func _gui_input(event: InputEvent) -> void:
             hover = t
             queue_redraw()
             # Dragging with the track tool lays a line of track.
-            if tool_id != "" and str(state.data["buildings"][tool_id]["kind"]) == "track" and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0 and t.x >= 0 and not minimap_rect().has_point(event.position):
+            if tool_id != "" and ["track", "wall"].has(str(state.data["buildings"][tool_id]["kind"])) and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0 and t.x >= 0 and not minimap_rect().has_point(event.position):
                 tile_clicked.emit(t.x, t.y)
     elif event is InputEventMouseButton:
         _on_mouse_button(event)
@@ -360,6 +360,7 @@ func _draw() -> void:
     _draw_gates(vis, font)
     var joined: Dictionary = Rails.connected_map(state)
     var track_at: Dictionary = {}
+    var walls: Dictionary = Crisis.wall_tiles(state)
     for b in state.buildings:
         if Rails.is_track(state, b):
             track_at[state.tile_key(int(b["x"]), int(b["y"]))] = b
@@ -367,6 +368,8 @@ func _draw() -> void:
         if screen.has_point(_tile_rect(int(b["x"]), int(b["y"])).get_center()):
             if Rails.is_track(state, b):
                 _draw_track(b, track_at, joined)
+            elif walls.has(state.tile_key(int(b["x"]), int(b["y"]))):
+                _draw_wall(b, walls)
             else:
                 _draw_building(b, font)
     for a in state.aliens:
@@ -544,6 +547,34 @@ func _draw_track(b: Dictionary, track_at: Dictionary, joined: Dictionary) -> voi
     draw_circle(c, tile * 0.2, bed)
     draw_arc(c, tile * 0.2, 0.0, TAU, 16, col, maxf(1.5, tile * 0.06))
     if damaged:
+        var frac: float = clampf(float(b["health"]) / float(Crisis.max_health(state, b)), 0.0, 1.0)
+        _health_bar(Rect2(r.position + Vector2(2, r.size.y - 7), Vector2(r.size.x - 4, 5)), frac)
+
+
+## A stretch of wall: a thick stone band reaching out to each wall next to it (diagonals too), so a line reads as one wall.
+func _draw_wall(b: Dictionary, walls: Dictionary) -> void:
+    var x: int = int(b["x"])
+    var y: int = int(b["y"])
+    var r: Rect2 = _tile_rect(x, y)
+    var c: Vector2 = r.get_center()
+    var stone := Color("8a8174")
+    var edge: Color = Style.INK
+    var thick: float = tile * 0.42
+    var arms: Array = []
+    for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
+        if walls.has(state.tile_key(x + d.x, y + d.y)):
+            arms.append(Vector2(d.x, d.y))
+    for dv in arms:
+        draw_line(c, c + dv * tile * 0.5, edge, thick + 3.0)
+    for dv in arms:
+        draw_line(c, c + dv * tile * 0.5, stone, thick)
+    var sq := Rect2(c - Vector2(thick, thick) * 0.62, Vector2(thick, thick) * 1.24)
+    draw_rect(sq, stone)
+    draw_rect(sq, edge, false, 1.5)
+    # Mortar lines.
+    draw_line(sq.position + Vector2(0, sq.size.y * 0.5), sq.position + Vector2(sq.size.x, sq.size.y * 0.5), Color(edge, 0.5), 1.0)
+    draw_line(sq.position + Vector2(sq.size.x * 0.5, 0), sq.position + Vector2(sq.size.x * 0.5, sq.size.y * 0.5), Color(edge, 0.5), 1.0)
+    if Crisis.is_damaged(state, b):
         var frac: float = clampf(float(b["health"]) / float(Crisis.max_health(state, b)), 0.0, 1.0)
         _health_bar(Rect2(r.position + Vector2(2, r.size.y - 7), Vector2(r.size.x - 4, 5)), frac)
 

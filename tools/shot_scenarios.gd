@@ -114,6 +114,45 @@ func run(scene: Control, name: String) -> void:
                 Crisis.apply_market(s)
             scene.refresh_all()
             scene.night.color = Crisis.night_tint(s)
+        "walls", "ledger":
+            s.data["events"]["chance_per_day"] = 0.0
+            s.data["crisis"]["aliens"]["spawn_base"] = 0.0
+            s.data["crisis"]["aliens"]["spawn_growth_per_day"] = 0.0
+            s.data["balance"]["base_storage"] = 4000
+            _stock_up(s)
+            s.inventory["limestone"] = 700
+            s.money_cents = 90000000
+            s.day = 380
+            for spot in [["coke_oven", 20, 11], ["blast_furnace", 21, 11], ["warehouse", 20, 12], ["mg_nest", 21, 12], ["searchlight", 19, 12], ["shelter", 22, 12], ["granary", 22, 11]]:
+                s.build(spot[0], spot[1], spot[2])
+            s.build("coal_mine", 22, 13)
+            scene.build_bar.set_pay("goods")
+            scene.set_tool("wall")
+            for x in range(18, 25):
+                scene.map_clicked(x, 9)
+                if x != 21:
+                    scene.map_clicked(x, 15)
+            for y in range(10, 15):
+                scene.map_clicked(18, y)
+                scene.map_clicked(24, y)
+            s.add_rule("coal", "keep", 120)
+            s.add_rule("iron_ore", "keep", 60)
+            s.add_rule("limestone", "keep", 60)
+            s.add_rule("food", "keep", 60)
+            for d in 30:
+                s.inventory["munitions"] = maxi(s.stock("munitions"), 40)
+                if d == 18:
+                    s.aliens = [{"id": 1, "type": "strider", "x": 28, "y": 11, "hp": 120, "max_hp": 120, "attack": 14, "speed": 1, "age": 0, "wander_x": 30, "wander_y": 11}]
+                s.advance_day()
+            scene.telegram.close()
+            scene.set_tool("wall")
+            scene.map_view.hover = Vector2i(25, 12)
+            scene.select_tile(24, 11)
+            if name == "ledger":
+                scene.clear_tool()
+                scene.tabs.current_tab = 1
+            scene.refresh_all()
+            scene.night.color = Crisis.night_tint(s)
         "rails":
             s.data["events"]["chance_per_day"] = 0.0
             _stock_up(s)

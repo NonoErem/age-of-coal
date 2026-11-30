@@ -174,7 +174,7 @@ static func deliver(state, contract_id: int, qty: int) -> Dictionary:
     if state.stock(res) < qty:
         return {"ok": false, "reason": "insufficient_stock"}
     var paid: int = qty * int(c["unit_price"])
-    state.inventory[res] = state.stock(res) - qty
+    state.take(res, qty, "contracts")
     state.money_cents += paid
     c["delivered"] = int(c["delivered"]) + qty
     state.contract_stats["earned_cents"] = int(state.contract_stats["earned_cents"]) + paid

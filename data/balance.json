@@ -13,7 +13,7 @@
     "max_stations": 4
   },
   "tools": {
-    "wear_per_worker_day": 0.02
+    "per_worker_day": 1.0
   },
   "day_seconds": 60,
   "default_depth": 250,

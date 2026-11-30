@@ -40,7 +40,7 @@ func game(day: int = 0, money: int = 1000000000) -> Object:
 
 
 func rich(gs) -> Object:
-    for k in ["rails", "steel", "tools", "machinery", "copper_ingot"]:
+    for k in ["rails", "steel", "tools", "machinery", "copper_ingot", "limestone"]:
         gs.inventory[k] = 500
     return gs
 
@@ -67,6 +67,7 @@ func _init() -> void:
 
     print("Data")
     check(DataLoader.validate(gd).is_empty(), "the real data is consistent %s" % str(DataLoader.validate(gd)))
+    check(float(gd["balance"]["tools"]["per_worker_day"]) == 1.0, "one tool a day for each of your people at work")
     for id in gd["buildings"]:
         check(gd["buildings"][id].has("materials"), "%s takes goods as well as cash" % id)
     var bad: Dictionary = real_data()
@@ -83,43 +84,60 @@ func _init() -> void:
     bad4["buildings"]["coal_mine"]["materials"] = {"unobtainium": 3}
     check(not DataLoader.validate(bad4).is_empty(), "materials must be real goods")
 
-    print("Materials")
+    print("Two ways to pay")
     var g = game()
     var coal: Vector2i = Vector2i(int(gd["map"]["deposits"]["coal_2"]["x"]), int(gd["map"]["deposits"]["coal_2"]["y"]))
-    check(g.stock("tools") == 14 and g.stock("steel") == 8, "the game starts with 14 tools and 8 steel")
-    var need: Dictionary = g.build_materials("coal_mine")
-    check(need == {"tools": 6, "steel": 4}, "a coal mine takes 6 tools and 4 steel (%s)" % str(need))
-    var r: Dictionary = g.build("coal_mine", coal.x, coal.y)
-    check(r["ok"] and g.stock("tools") == 8 and g.stock("steel") == 4, "building it uses them (tools %d, steel %d)" % [g.stock("tools"), g.stock("steel")])
-    check(g.build_materials("coal_mine") == {"tools": 7, "steel": 5}, "the next mine takes 10%% more, rounded up (%s)" % str(g.build_materials("coal_mine")))
-    g.inventory["steel"] = 3
     var coal2: Vector2i = Vector2i(int(gd["map"]["deposits"]["coal_1"]["x"]), int(gd["map"]["deposits"]["coal_1"]["y"]))
+    var land2: int = int(gd["map"]["deposits"]["coal_2"]["land_cost"])
+    check(g.build_materials("coal_mine") == {"tools": 9, "steel": 6}, "a coal mine's goods price: 9 tools, 6 steel (%s)" % str(g.build_materials("coal_mine")))
+    check(g.build_cost("coal_mine") == 150000, "its money price: $1,500")
+    g.inventory["tools"] = 9
+    g.inventory["steel"] = 6
     var m0: int = g.money_cents
-    var r2: Dictionary = g.build("coal_mine", coal2.x, coal2.y)
-    check(not r2["ok"] and r2["reason"] == "missing_materials" and r2["missing"] == {"steel": 2}, "short of steel, it says what is missing (%s)" % str(r2.get("missing", {})))
-    check(g.money_cents == m0 and g.stock("tools") == 8 and g.stock("steel") == 3 and g.buildings.size() == 1, "and takes nothing")
+    var r: Dictionary = g.build("coal_mine", coal.x, coal.y, "goods")
+    check(r["ok"] and g.stock("tools") == 0 and g.stock("steel") == 0, "paying with goods uses them up")
+    check(m0 - g.money_cents == land2, "and no money but the land (%d)" % (m0 - g.money_cents))
+    check(g.build_materials("coal_mine") == {"tools": 9, "steel": 6}, "the goods price never rises, however many you own")
+    check(g.build_cost("coal_mine") == 165000, "the money price does: +10%")
+    g.inventory["tools"] = 20
+    g.inventory["steel"] = 3
+    m0 = g.money_cents
+    var r2: Dictionary = g.build("coal_mine", coal2.x, coal2.y, "goods")
+    check(not r2["ok"] and r2["reason"] == "missing_materials" and r2["missing"] == {"steel": 3}, "short of steel, it says what is missing (%s)" % str(r2.get("missing", {})))
+    check(g.money_cents == m0 and g.stock("tools") == 20 and g.stock("steel") == 3 and g.buildings.size() == 1, "and takes nothing")
+    var r3: Dictionary = g.build("coal_mine", coal2.x, coal2.y)
+    check(r3["ok"] and g.stock("tools") == 20 and g.stock("steel") == 3 and m0 - g.money_cents == 165000 + int(gd["map"]["deposits"]["coal_1"]["land_cost"]), "paying with money uses no goods at all")
     var uid: int = int(g.buildings[0]["uid"])
-    var back: Dictionary = g.demolish(uid)["materials"]
-    check(back == {"tools": 1, "steel": 1}, "pulling it down gives back 30%% of the goods, rounded down (%s)" % str(back))
+    var back: Dictionary = g.demolish(uid)
+    check(back["materials"] == {"tools": 2, "steel": 1} and int(back["refund"]) == int(round(land2 * 0.3)), "pulling down a goods-built mine gives back 30%% of its goods and of its land (%s)" % str(back["materials"]))
     var relaxed = GameState.new(DataLoader.relax(real_data()), 5)
     relaxed.money_cents = 1000000000
-    relaxed.inventory["tools"] = 0
-    check(relaxed.build("coal_mine", coal.x, coal.y)["ok"], "a relaxed game ignores goods")
+    relaxed.inventory["tools"] = 100
+    relaxed.inventory["steel"] = 100
+    check(relaxed.build("coal_mine", coal.x, coal.y, "goods")["reason"] == "no_goods_price", "a relaxed game has no goods prices")
+    var poor = game(0, 100)
+    poor.inventory["limestone"] = 20
+    poor.inventory["steel"] = 1
+    check(poor.build("wall", 10, 8, "goods")["ok"] and poor.money_cents == 100, "with goods you can build with no money at all")
 
-    print("Repairs take goods too")
+    print("Two ways to repair")
     var g2 = rich(game())
     var mine: Dictionary = put(g2, "coal_mine", coal.x, coal.y)
     mine["health"] = 50
-    var mx: int = Crisis.max_health(g2, mine)
-    var share: float = float(mx - 50) / float(mx)
     var rep: Dictionary = Crisis.repair_materials(g2, mine)
-    check(rep["tools"] == int(ceil(6.0 * 0.5 * share - 0.0001)) and rep["steel"] == int(ceil(4.0 * 0.5 * share - 0.0001)), "half-damaged: %s" % str(rep))
+    check(rep == {"tools": 3, "steel": 2}, "half-damaged, with goods: 9 x 50%% x 50%% rounded up, 6 x 50%% x 50%% (%s)" % str(rep))
+    var cash: int = g2.repair_cost(int(mine["uid"]))
     var tools_before: int = g2.stock("tools")
-    check(g2.repair(int(mine["uid"]))["ok"] and g2.stock("tools") == tools_before - int(rep["tools"]), "repairing uses them")
+    var mb: int = g2.money_cents
+    check(g2.repair(int(mine["uid"]), "goods")["ok"] and g2.stock("tools") == tools_before - 3 and g2.money_cents == mb, "repairing with goods uses goods and no money")
+    mine["health"] = 50
+    mb = g2.money_cents
+    tools_before = g2.stock("tools")
+    check(g2.repair(int(mine["uid"]))["ok"] and mb - g2.money_cents == cash and g2.stock("tools") == tools_before, "repairing with money uses money and no goods (%s)" % str(cash))
     mine["health"] = 10
     g2.inventory["tools"] = 0
-    var rr: Dictionary = g2.repair(int(mine["uid"]))
-    check(not rr["ok"] and rr["reason"] == "missing_materials" and int(mine["health"]) == 10, "without tools it cannot be repaired")
+    var rr: Dictionary = g2.repair(int(mine["uid"]), "goods")
+    check(not rr["ok"] and rr["reason"] == "missing_materials" and int(mine["health"]) == 10, "without tools it cannot be repaired with goods")
 
     print("Shipping is limited from the first day")
     var s = game()
@@ -169,8 +187,8 @@ func _init() -> void:
     var cost1: int = w.build_cost("track")
     for x in range(6, 12):
         put(w, "track", x, 10)
-    check(w.build_cost("track") == cost1 and cost1 == 15000, "every tile costs the same ($150 and a rail), however long the line")
-    check(w.build_materials("track") == {"rails": 1}, "plus one rail")
+    check(w.build_cost("track") == cost1 and cost1 == 30000, "every tile costs the same ($300, or one rail), however long the line")
+    check(w.build_materials("track") == {"rails": 1}, "with goods: one rail")
     var landed_w = rich(game(landing + 180))
     line_to_warehouse(landed_w)
     put(landed_w, "warehouse", 5, 11)
@@ -215,12 +233,17 @@ func _init() -> void:
     check(with_five == 5, "five tools equip five people, no more (%d)" % with_five)
     gt.inventory["tools"] = 40
     People.staff(gt)
-    var wear: float = float(at_work) * float(gd["balance"]["tools"]["wear_per_worker_day"])
-    gt.tool_carry = 0.0
     var t0: int = gt.stock("tools")
-    for i in 10:
-        People.wear_tools(gt)
-    check(t0 - gt.stock("tools") == int(floor(wear * 10.0 + 1e-6)), "they wear out with use: %d people x 2%% x 10 days = %d tools" % [at_work, t0 - gt.stock("tools")])
+    check(People.tools_today(gt) == at_work, "each of your people at work needs a tool today (%d)" % People.tools_today(gt))
+    People.wear_tools(gt)
+    check(t0 - gt.stock("tools") == at_work, "and uses it up: %d people, %d tools in one day" % [at_work, t0 - gt.stock("tools")])
+    check(int(gt.flows["tools"].get("your people", 0)) == -at_work, "the ledger records them under your people")
+    gt.inventory["tools"] = 3
+    People.staff(gt)
+    People.wear_tools(gt)
+    check(gt.stock("tools") == 0 and People.at_work(gt) == 3, "three tools: three at work, and none left the next day")
+    People.staff(gt)
+    check(People.at_work(gt) == 0 and People.toolless(gt) == mini(gt.people, int(People.totals(gt)["needed"])), "then nobody of yours can work (%d idle for tools)" % People.toolless(gt))
     var pre = rich(game(10))
     var o2: Dictionary = put(pre, "coke_oven", 12, 7)
     pre.inventory["tools"] = 0
@@ -236,7 +259,7 @@ func _init() -> void:
     var carry = game(landing)
     carry.tool_carry = 0.4
     var back2 = GameState.new(real_data(), 1)
-    check(back2.load_dict(carry.to_dict()) and absf(back2.tool_carry - 0.4) < 0.0001, "tool wear carries over a save")
+    check(back2.load_dict(carry.to_dict()) and absf(back2.tool_carry - 0.4) < 0.0001, "a part-used tool carries over a save")
 
     print("%d checks, %d failed" % [checks, failures])
     quit(1 if failures > 0 else 0)

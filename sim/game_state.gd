@@ -34,6 +34,14 @@ var survey_stats: Dictionary = {"surveys": 0, "spent_cents": 0, "found": 0}
 var tile_owner: Dictionary = {}  # "x,y" -> building uid
 var next_uid: int = 1
 var last_report: Dictionary = {}
+## The stock ledger: every unit that comes in or goes out, by cause, so the Production tab can explain each change.
+## `flows` gathers from the end of the last day (your own trades in between count towards the next day);
+## at the end of a day it becomes `last_flows`, with the stock at its start and end. Not saved.
+var flows: Dictionary = {}         # resource -> {cause: signed units}
+var last_flows: Dictionary = {}
+var last_flow_start: Dictionary = {}
+var last_flow_end: Dictionary = {}
+var _flow_start: Dictionary = {}
 var contract_rng := RandomNumberGenerator.new()  # separate stream: contracts never disturb market prices
 var board: Array = []              # offers waiting to be accepted
 var active_contracts: Array = []
@@ -93,6 +101,7 @@ func _init(game_data: Dictionary, p_seed: int = 12345) -> void:
     Crisis.reset(self)
     People.reset(self)
     Crisis.apply_market(self)
+    _reset_flows()
     Contracts.setup(self)
     _record_history()
 
@@ -190,6 +199,7 @@ func buy(id: String, qty: int) -> Dictionary:
     var cost: int = market.execute_buy(id, qty)
     money_cents -= cost
     inventory[id] = stock(id) + qty
+    note(id, "bought", qty)
     return {"ok": true, "cost": cost}
 
 
@@ -205,7 +215,44 @@ func sell(id: String, qty: int) -> Dictionary:
     var revenue: int = market.execute_sell(id, qty)
     money_cents += revenue
     inventory[id] = stock(id) - qty
+    note(id, "sold", -qty)
     return {"ok": true, "revenue": revenue}
+
+
+# ---------- the stock ledger ----------
+
+## Record units coming in (qty > 0) or going out (qty < 0) of stock, and why. Call it next to every change of inventory.
+func note(id: String, cause: String, qty: int) -> void:
+    if qty == 0:
+        return
+    if not flows.has(id):
+        flows[id] = {}
+    flows[id][cause] = int(flows[id].get(cause, 0)) + qty
+
+
+## Take a good out of stock (no further than zero) and record why. Returns what was taken.
+func take(id: String, qty: int, cause: String) -> int:
+    var n: int = mini(maxi(0, qty), stock(id))
+    if n > 0:
+        inventory[id] = stock(id) - n
+        note(id, cause, -n)
+    return n
+
+
+func _close_flows() -> void:
+    last_flows = flows
+    last_flow_start = _flow_start
+    last_flow_end = inventory.duplicate()
+    _flow_start = inventory.duplicate()
+    flows = {}
+
+
+func _reset_flows() -> void:
+    flows = {}
+    last_flows = {}
+    last_flow_start = {}
+    last_flow_end = {}
+    _flow_start = inventory.duplicate()
 
 
 # ---------- map and buildings ----------
@@ -253,45 +300,50 @@ func count_owned(building_id: String) -> int:
 
 ## Price of the next building of this type, plus the land cost when built on a deposit.
 ## With a tile (x, y), the invasion's labour discount for that spot is taken off the building itself (not the land).
+## The money price of a new building, paid when you build with money: it rises with every one of the kind you own
+## (track does not), the invasion's cheaper labour lowers it, and a mine also pays for its land.
 func build_cost(building_id: String, deposit_id: String = "", x: int = -1, y: int = -1) -> int:
     var def: Dictionary = data["buildings"][building_id]
     var base: float = float(def["build_cost"]) * _growth(building_id)
     if x >= 0 and y >= 0:
         base *= 1.0 - Crisis.build_discount(self, x, y)
-    var land: int = 0
-    if deposit_id != "":
-        land = int(data["map"]["deposits"][deposit_id]["land_cost"])
-    return int(round(base)) + land
+    return int(round(base)) + land_cost(deposit_id)
 
 
-## Every building of a kind you already own makes the next one dearer (track does not).
+func land_cost(deposit_id: String) -> int:
+    if deposit_id == "":
+        return 0
+    return int(data["map"]["deposits"][deposit_id]["land_cost"])
+
+
+## Every building of a kind you already own makes the next one dearer in money (track does not). Goods never change.
 func _growth(building_id: String) -> float:
     if bool(data["buildings"][building_id].get("no_growth", false)):
         return 1.0
     return 1.0 + float(data["balance"]["cost_growth_per_owned"]) * float(count_owned(building_id))
 
 
+## Can buildings be paid for with goods? (Not when the game is relaxed for tests.)
 func uses_materials() -> bool:
     return bool(data["balance"].get("build_materials", false))
 
 
-## The goods a new building of this type takes from your stock, as resource id -> units.
-## They rise with the number you own, like the cash price, but the invasion's cheaper labour does not touch them.
+## The goods price of a building, paid when you build with goods instead of money: always the same.
 func build_materials(building_id: String) -> Dictionary:
     var out: Dictionary = {}
-    if not uses_materials():
-        return out
     var mats: Dictionary = data["buildings"][building_id].get("materials", {})
-    var f: float = _growth(building_id)
     for res in mats:
-        out[res] = int(ceil(float(mats[res]) * f - 0.0001))
+        out[res] = int(mats[res])
     return out
 
 
-## What you are short of to build this: resource id -> units missing (empty if you have it all).
+## What you are short of to build this with goods: resource id -> units missing (empty if you have it all).
 func missing_materials(building_id: String) -> Dictionary:
+    return missing_of(build_materials(building_id))
+
+
+func missing_of(need: Dictionary) -> Dictionary:
     var out: Dictionary = {}
-    var need: Dictionary = build_materials(building_id)
     for res in need:
         if stock(res) < int(need[res]):
             out[res] = int(need[res]) - stock(res)
@@ -331,21 +383,29 @@ func check_placement(building_id: String, x: int, y: int) -> String:
 
 ## Mines and quarries go on a deposit of their resource. Factories go on free ground.
 ## Running out of inputs never removes a factory: it is only paused. (Only the invasion can destroy a building.)
-func build(building_id: String, x: int, y: int) -> Dictionary:
+## pay = "money": the money price (land included). pay = "goods": the goods price, and nothing else but a mine's land.
+func build(building_id: String, x: int, y: int, pay: String = "money") -> Dictionary:
     var why: String = check_placement(building_id, x, y)
     if why != "":
         return {"ok": false, "reason": why}
     var dep_id: String = deposit_id_at(x, y)
-    var cost: int = build_cost(building_id, dep_id, x, y)
-    var short: Dictionary = missing_materials(building_id)
-    if not short.is_empty():
-        return {"ok": false, "reason": "missing_materials", "missing": short, "cost": cost}
+    var cost: int
+    var used: Dictionary = {}
+    if pay == "goods":
+        if not uses_materials():
+            return {"ok": false, "reason": "no_goods_price"}
+        used = build_materials(building_id)
+        cost = land_cost(dep_id)
+        var short: Dictionary = missing_of(used)
+        if not short.is_empty():
+            return {"ok": false, "reason": "missing_materials", "missing": short, "cost": cost}
+    else:
+        cost = build_cost(building_id, dep_id, x, y)
     if cost > money_cents:
         return {"ok": false, "reason": "insufficient_funds", "cost": cost}
     money_cents -= cost
-    var used: Dictionary = build_materials(building_id)
     for res in used:
-        inventory[res] = stock(res) - int(used[res])
+        take(res, int(used[res]), "building")
     var b: Dictionary = {
         "uid": next_uid, "type": building_id, "x": x, "y": y,
         "deposit_id": dep_id, "status": Production.STATUS_BUILT, "missing": [], "carry": {}, "batches": 0,
@@ -359,7 +419,7 @@ func build(building_id: String, x: int, y: int) -> Dictionary:
     tile_owner[tile_key(x, y)] = int(b["uid"])
     People.staff(self)
     Crisis.apply_market(self)   # a new stretch of track can open a line and raise the shipping limit
-    return {"ok": true, "cost": cost, "uid": int(b["uid"]), "materials": used}
+    return {"ok": true, "cost": cost, "uid": int(b["uid"]), "materials": used, "pay": pay}
 
 
 func def_kind(building_id: String) -> String:
@@ -371,8 +431,8 @@ func repair_cost(uid: int) -> int:
     return 0 if b.is_empty() else Crisis.repair_cost(self, b)
 
 
-func repair(uid: int) -> Dictionary:
-    var r: Dictionary = Crisis.repair(self, uid)
+func repair(uid: int, pay: String = "money") -> Dictionary:
+    var r: Dictionary = Crisis.repair(self, uid, pay)
     People.staff(self)
     Crisis.apply_market(self)
     return r
@@ -410,6 +470,7 @@ func demolish(uid: int) -> Dictionary:
         var n: int = int(floor(float(paid_mats[res]) * float(data["balance"]["demolish_refund"])))
         if n > 0:
             inventory[res] = stock(res) + n
+            note(res, "refund", n)
             back[res] = n
     buildings.erase(b)
     tile_owner.erase(tile_key(int(b["x"]), int(b["y"])))
@@ -424,7 +485,7 @@ func set_building_stopped(uid: int, stopped: bool) -> Dictionary:
     var b: Dictionary = building_by_uid(uid)
     if b.is_empty():
         return {"ok": false, "reason": "unknown_building"}
-    if ["storage", "granary", "track"].has(str(data["buildings"][b["type"]]["kind"])):
+    if ["storage", "granary", "track", "wall"].has(str(data["buildings"][b["type"]]["kind"])):
         return {"ok": false, "reason": "cannot_stop"}
     b["stopped"] = stopped
     if stopped:
@@ -510,6 +571,7 @@ func advance_day() -> void:
     _record_history()
     Contracts.daily_update(self)
     Companies.take_offers(self)
+    _close_flows()
     day_advanced.emit(day)
 
 
@@ -608,6 +670,7 @@ func load_dict(d: Dictionary) -> bool:
         if not data["resources"].has(id):
             return false
     last_report = {}
+    _reset_flows()
     news = []
     events = []
     history = {}

@@ -106,19 +106,29 @@ func refresh(running: bool, speed: int) -> void:
         if full > now:
             upkeep_label.tooltip_text += "\nYour people work for food, and hired hands for less where your defenses keep them safe: %s a day saved (%d%%)" % [Style.money0(full - now), int(round(100.0 * float(full - now) / float(full)))]
     var pt: Dictionary = People.totals(state)
-    var short: int = int(pt["needed"]) - int(pt["yours"]) - int(pt["hired"])
-    var ptext: String = "Hired %d" % int(pt["hired"])
-    if int(pt["housing"]) > 0 or state.people > 0:
-        ptext = "People %d/%d · %s" % [state.people, int(pt["housing"]), ptext]
-
+    var short: int = int(pt["empty"])
+    var ptext: String = "Workers %d/%d" % [int(pt["yours"]) + int(pt["hired"]), int(pt["needed"])]
+    if state.people > 0 or int(pt["housing"]) > 0:
+        ptext += " · Yours %d/%d" % [state.people, int(pt["housing"])]
+        if int(pt["idle"]) > 0:
+            ptext += ", %d idle" % int(pt["idle"])
     if state.people > 0:
         ptext += " · Food %dd" % People.food_days(state)
     elif state.food_stored() > 0 or state.food_capacity() > 0:
         ptext += " · Food %d" % state.food_stored()
     people_label.text = ptext
     var hungry: bool = state.people > 0 and People.food_days(state) < 5
-    people_label.add_theme_color_override("font_color", Style.BAD if hungry else (Style.WARN if short > 0 else Style.INK_SOFT))
-    people_label.tooltip_text = "Your people (housed in shelters, fed with food, no wage) and hired workers (paid a wage).\nCrews: %d needed, %d of your people working, %d hired%s.\nFood: %d of %d in granaries%s." % [int(pt["needed"]), int(pt["yours"]), int(pt["hired"]), (", %d places empty: buildings work in proportion" % short) if short > 0 else "", state.food_stored(), state.food_capacity(), (", %s a day eaten" % str(snappedf(People.daily_ration(state), 0.1))) if state.people > 0 else ""]
+    people_label.add_theme_color_override("font_color", Style.BAD if hungry else (Style.WARN if short > 0 or int(pt["no_tools"]) > 0 else Style.INK_SOFT))
+    var tip: Array = ["Every working building needs a crew of workers. Short of workers, it runs in proportion."]
+    tip.append("Workers: %d of the %d places filled, %d by your people and %d hired.%s" % [int(pt["yours"]) + int(pt["hired"]), int(pt["needed"]), int(pt["yours"]), int(pt["hired"]), (" %d places empty." % short) if short > 0 else ""])
+    tip.append("Hired workers are paid a wage and bring their own tools. Before the landing anyone can be hired; after it fewer come every year, and almost none where your defenses do not reach.")
+    if state.people > 0 or int(pt["housing"]) > 0:
+        tip.append("Your people: %d living in your shelters (room for %d). They work for food, with no wage, and each one at work uses up 1 tool a day." % [state.people, int(pt["housing"])])
+        tip.append("Today: %d at work (%d tools), %d idle for want of tools, %d idle with no place to fill." % [int(pt["yours"]), int(pt["tools_today"]), int(pt["no_tools"]), int(pt["no_job"])])
+    else:
+        tip.append("Your people: nobody yet. Refugees come to your shelters once the creatures land.")
+    tip.append("Food: %d of %d in granaries%s." % [state.food_stored(), state.food_capacity(), (", %s a day eaten" % str(snappedf(People.daily_ration(state), 0.1))) if state.people > 0 else ""])
+    people_label.tooltip_text = "\n".join(tip)
     var used: int = state.stored_units()
     var cap: int = state.capacity()
     storage_label.text = "Store %d/%d" % [used, cap]

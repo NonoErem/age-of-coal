@@ -3,6 +3,12 @@ extends ScrollContainer
 
 const Style = preload("res://ui/style.gd")
 const ArtLibrary = preload("res://game/art_library.gd")
+const People = preload("res://sim/people.gd")
+
+const TRADE_CAUSES := ["bought", "sold", "contracts"]
+const CAUSE_NAMES := {"factories": "factories", "searchlights": "searchlights", "ammunition": "guns", "your people": "your people's tools",
+    "eaten": "eaten", "spoiled": "spoiled", "building": "building and repairs", "refund": "demolition (back)", "lost": "lost in the ruins",
+    "bought": "bought", "sold": "sold", "contracts": "contracts"}
 
 signal locate(x: int, y: int)
 
@@ -112,48 +118,100 @@ func refresh() -> void:
 
     # ----- flows -----
     box.add_child(HSeparator.new())
-    box.add_child(_heading("Flows, last day"))
-    var made: Dictionary = state.last_report.get("produced", {})
-    var used: Dictionary = state.last_report.get("consumed", {})
+    box.add_child(_heading("Stock changes, last day"))
+    var flows: Dictionary = state.last_flows
+    var expl: Label = _label("Made: by your mines and factories. Used: by factories, searchlights, guns, your people, building and repairs, spoilage and losses. Traded: bought and sold at the market (your own trades and automation) and delivered on contracts. Change = made - used + traded: exactly how the stock moved. Hover a number for the detail.", 11, Style.INK_SOFT)
+    expl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    box.add_child(expl)
     var head := HBoxContainer.new()
     head.add_theme_constant_override("separation", 4)
     head.add_child(Style.icon_rect(null, 0))
-    for h in [["Resource", 96, HORIZONTAL_ALIGNMENT_LEFT], ["Stock", 52, HORIZONTAL_ALIGNMENT_RIGHT], ["Made", 48, HORIZONTAL_ALIGNMENT_RIGHT], ["Used", 48, HORIZONTAL_ALIGNMENT_RIGHT], ["Net", 48, HORIZONTAL_ALIGNMENT_RIGHT], ["Lasts", 56, HORIZONTAL_ALIGNMENT_RIGHT]]:
+    for h in [["Resource", 96, HORIZONTAL_ALIGNMENT_LEFT], ["Stock", 50, HORIZONTAL_ALIGNMENT_RIGHT], ["Made", 44, HORIZONTAL_ALIGNMENT_RIGHT], ["Used", 44, HORIZONTAL_ALIGNMENT_RIGHT], ["Traded", 50, HORIZONTAL_ALIGNMENT_RIGHT], ["Change", 52, HORIZONTAL_ALIGNMENT_RIGHT], ["Lasts", 56, HORIZONTAL_ALIGNMENT_RIGHT]]:
         head.add_child(_label(str(h[0]), 11, Style.INK_SOFT, int(h[1]), int(h[2])))
     box.add_child(head)
     var shown: int = 0
     for id in res:
-        var m: int = int(made.get(id, 0))
-        var u: int = int(used.get(id, 0))
+        var f: Dictionary = flows.get(id, {})
         var s: int = state.stock(id)
-        if m == 0 and u == 0 and s == 0:
+        if f.is_empty() and s == 0:
             continue
         shown += 1
-        var net: int = m - u
+        var m: int = 0
+        var u: int = 0
+        var t: int = 0
+        var used_parts: Array = []
+        var trade_parts: Array = []
+        for cause in f:
+            var q: int = int(f[cause])
+            if cause == "made":
+                m += q
+            elif TRADE_CAUSES.has(cause):
+                t += q
+                trade_parts.append("%s %+d" % [str(CAUSE_NAMES.get(cause, cause)), q])
+            else:
+                u -= q
+                used_parts.append("%s %d" % [str(CAUSE_NAMES.get(cause, cause)), -q])
+        var change: int = m - u + t
         var lasts: String = ""
         var lasts_color: Color = Style.INK_SOFT
-        if net < 0:
+        var burn: int = m - u
+        if burn < 0:
             if s <= 0:
                 lasts = "out"
                 lasts_color = Style.BAD
             else:
-                var days: float = float(s) / float(-net)
+                var days: float = float(s) / float(-burn)
                 lasts = "%.0f days" % days
                 lasts_color = Style.BAD if days < 3.0 else (Style.WARN if days < 7.0 else Style.INK_SOFT)
         var r := HBoxContainer.new()
         r.add_theme_constant_override("separation", 4)
         r.add_child(Style.icon_rect(ArtLibrary.resource_icon(id, 18), 18, Color.html(str(res[id]["color"]))))
         r.add_child(_label(str(res[id]["name"]), 13, Style.INK, 78))
-        r.add_child(_label(str(s), 13, Style.INK, 52, HORIZONTAL_ALIGNMENT_RIGHT))
-        r.add_child(_label(str(m), 13, Style.INK_SOFT, 48, HORIZONTAL_ALIGNMENT_RIGHT))
-        r.add_child(_label(str(u), 13, Style.INK_SOFT, 48, HORIZONTAL_ALIGNMENT_RIGHT))
-        r.add_child(_label("%+d" % net, 13, Style.GOOD if net > 0 else (Style.BAD if net < 0 else Style.INK_SOFT), 48, HORIZONTAL_ALIGNMENT_RIGHT))
-        r.add_child(_label(lasts, 12, lasts_color, 56, HORIZONTAL_ALIGNMENT_RIGHT))
+        r.add_child(_label(str(s), 13, Style.INK, 50, HORIZONTAL_ALIGNMENT_RIGHT))
+        r.add_child(_label(str(m), 13, Style.INK_SOFT, 44, HORIZONTAL_ALIGNMENT_RIGHT))
+        var ul: Label = _label(str(u), 13, Style.INK_SOFT, 44, HORIZONTAL_ALIGNMENT_RIGHT)
+        ul.mouse_filter = Control.MOUSE_FILTER_PASS
+        ul.tooltip_text = "Used: " + (", ".join(used_parts) if not used_parts.is_empty() else "nothing")
+        r.add_child(ul)
+        var tl: Label = _label("%+d" % t if t != 0 else "0", 13, Style.INK_SOFT, 50, HORIZONTAL_ALIGNMENT_RIGHT)
+        tl.mouse_filter = Control.MOUSE_FILTER_PASS
+        tl.tooltip_text = "Traded: " + (", ".join(trade_parts) if not trade_parts.is_empty() else "nothing")
+        r.add_child(tl)
+        r.add_child(_label("%+d" % change, 13, Style.GOOD if change > 0 else (Style.BAD if change < 0 else Style.INK_SOFT), 52, HORIZONTAL_ALIGNMENT_RIGHT))
+        var ll: Label = _label(lasts, 12, lasts_color, 56, HORIZONTAL_ALIGNMENT_RIGHT)
+        ll.mouse_filter = Control.MOUSE_FILTER_PASS
+        ll.tooltip_text = "How long the stock lasts if made - used stays the same and nothing is bought."
+        r.add_child(ll)
         box.add_child(r)
     if shown == 0:
         box.add_child(_label("Nothing produced or stored yet.", 13, Style.INK_SOFT))
-    if state.last_report.is_empty():
-        box.add_child(_label("Flows appear after the first day.", 12, Style.INK_SOFT))
+    if state.last_flow_end.is_empty():
+        box.add_child(_label("The changes appear after the first day.", 12, Style.INK_SOFT))
+    else:
+        box.add_child(_label("Counted from the end of the day before (your own trades in between included) to the end of day %d. Trades you make now count for the next day." % (state.day - 1), 11, Style.INK_SOFT))
+
+    # ----- workers and people -----
+    box.add_child(HSeparator.new())
+    box.add_child(_heading("Workers and your people"))
+    var pt: Dictionary = People.totals(state)
+    var prow: Array = [
+        ["Places to fill (buildings at work)", str(pt["needed"]), Style.INK],
+        ["  filled by your people", str(pt["yours"]), Style.INK],
+        ["  filled by hired workers (paid a wage)", str(pt["hired"]), Style.INK],
+        ["  empty: those buildings run in proportion", str(pt["empty"]), Style.WARN if int(pt["empty"]) > 0 else Style.INK_SOFT],
+        ["Your people (in shelters, room for %d)" % int(pt["housing"]), str(pt["people"]), Style.INK],
+        ["  at work, using 1 tool a day each", str(pt["yours"]), Style.INK],
+        ["  idle: no tools", str(pt["no_tools"]), Style.WARN if int(pt["no_tools"]) > 0 else Style.INK_SOFT],
+        ["  idle: no place to fill", str(pt["no_job"]), Style.INK_SOFT],
+    ]
+    for pr in prow:
+        var hr := HBoxContainer.new()
+        hr.add_child(_label(str(pr[0]), 13, pr[2], 300))
+        hr.add_child(_label(str(pr[1]), 13, pr[2], 50, HORIZONTAL_ALIGNMENT_RIGHT))
+        box.add_child(hr)
+    var tnote: Label = _label("Tools: %d in stock, %d used tomorrow by your people at work. Hired workers bring their own." % [state.stock("tools"), int(pt["tools_today"])], 12, Style.INK_SOFT)
+    tnote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    box.add_child(tnote)
 
     # ----- buildings -----
     box.add_child(HSeparator.new())

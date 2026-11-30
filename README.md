@@ -148,25 +148,47 @@ To regenerate the screenshots: `xvfb-run -a godot --path . --rendering-driver op
   `tests/crisis_probe.gd` now runs a third base, REFUGE (the defended base plus 3 shelters, 2 granaries and 2 searchlights, kept in food and coal):
   60 people come, crews stay full, and the first building falls on day 655 / 708 against 648 / 608 without them. It buys time, not survival.
 
-## Goods to build, tools, railways and shipping (balance.json, buildings.json, map.json, sim/rails.gd)
+## Money or goods, tools, walls, railways and shipping (balance.json, buildings.json, map.json, sim/rails.gd)
 
-- **Every building takes goods as well as cash** (`materials` in buildings.json; cash prices are lower than before). A coal mine: $600, 6 tools, 4 steel;
-  a steelworks: $3,000, 30 steel, 2 machinery, 20 tools, 8 copper ingots. Goods grow 10% (rounded up) for each one you already own, like the cash price.
-  Short of goods, the build is refused and the message says what is missing; nothing is spent. Demolishing refunds 30% of the cash and 30% of the goods (rounded down).
-  Repairs need goods too (half the building's goods, in proportion to the damage, at least one of each), and cash. `balance.build_materials` switches it off; tests use `DataLoader.relax`.
-- **Tools are for the people you shelter.** Your own workers need a tool each: with none in stock they cannot work (hired workers need none).
-  Tools wear 2% per working person per day (`balance.tools.wear_per_worker_day`, fractions carry over), so the people you shelter cost a steady trickle of tools.
+- **Two ways to pay for every building**, chosen with the two tabs above the build bar:
+  - *Build with money*: the money price (`build_cost`). It rises 10% for each building of the kind you own (not walls or track), the invasion's cheaper labour lowers it, and a mine also pays for its land.
+  - *Build with goods*: the goods price (`materials`) and nothing else, except a mine's land, which is still bought with money. The goods price **never changes**.
+    Kenji set it at about 85% of the money price at base market prices: a coal mine is $1,500 or 9 tools and 6 steel; a steelworks $9,000 or 40 steel, 27 tools, 11 copper ingots, 3 machinery.
+  - Short of goods, the build is refused and the log says what is missing; nothing is spent. Demolishing gives back 30% of what was paid, money or goods.
+  - Repairs too: *Repair $X* (half the money price for full damage, in proportion) or *Repair: goods* (half the goods price in proportion, at least one of each, no money).
+  - Surveys are paid in money only. `balance.build_materials` false (tests: `DataLoader.relax`) removes the goods prices.
+- **Tools are for the people you shelter**: each of your people at work uses up **1 tool a day** (`balance.tools.per_worker_day`).
+  With fewer tools than people, only that many of yours work; the rest stand idle. Hired workers bring their own tools.
+- **Wall** (group *Defenses*): $250 or 20 limestone and 1 steel, never dearer, no crew, **no upkeep**, 300 health, cannot be stopped. Click and drag to build a line.
+  Creatures do not target walls: they walk round them (never slipping between two walls that touch at a corner).
+  When there is no way round, they break into the wall closest to what they are after. A wall mends 10 health a day (`mend_per_day`) on every day nothing hits it, for free; a destroyed wall is gone.
 - **Shipping is limited from day one**: 60 units of each good a day (`balance.shipping.base_cap`). After the landing the allowance halves every 180 days, never below 5.
   Only railways raise it, and the raise is cut by the same decay.
-- **Railways.** *Track* is a building (group *Rail*): one rail and $150 a tile, no growth in price, 40 health, $0.50 a day, cannot be stopped. Click, or hold the button and drag, to lay a line.
+- **Railways.** *Track* is a building (group *Rail*): $300 or one rail a tile, no growth in price, 40 health, $0.50 a day, cannot be stopped. Click, or hold the button and drag, to lay a line.
   Three fixed gates sit on the edge of the map (`railheads` in map.json): west (0, 10) worth +90 a day, north (18, 0) +120, east (39, 12) +200. A gate cannot be built on.
   A line is intact track joined edge to edge to a gate. It is *open* when a warehouse stands next to it (within one tile, diagonals count): the gate's bonus is added to the shipping limit,
   and each further warehouse on the line adds 25 (up to 4). Damaged or missing tiles break the line; repair or relay them. Cut-off track is drawn grey, joined track black.
-- Sam's checks (`tests/rails_test.gd`, 70 checks): costs, consumption, refusals, refunds, repairs with goods, the 60 a day limit and its decay,
-  lines opening, extending, breaking and healing, tools gating your own people only, wear, data validation, and saves (version 12).
+- Sam's checks (`tests/rails_test.gd`, 81 checks): both prices, goods never rising, refusals, refunds, both repairs, the 60 a day limit and its decay,
+  lines opening, extending, breaking and healing, one tool a day for your people only, data validation, and saves (version 12).
+  `tests/walls_test.gd` (28 checks): wall prices and upkeep, creatures going round, through gaps, breaking in, mending, the stock ledger and the worker counts.
+
+## The Production tab: stock changes and workers
+
+- **Stock changes, last day** come from a ledger (`GameState.note`/`take`): every unit that enters or leaves stock is recorded with its cause.
+  *Made* = mines and factories. *Used* = factories, searchlights, guns, your people's tools, food eaten and spoiled, building and repairs with goods, losses in ruins.
+  *Traded* = bought and sold at the market (by hand, standing orders and rules) and delivered on contracts. *Change* = made - used + traded, exactly how the stock moved.
+  Hover *Used* or *Traded* for the detail. The day runs from the end of the previous day, so trades you make while paused count for the next one.
+  The old table only counted mines and factories: coal burnt by searchlights and coal bought by rules were missing, so its net did not match the stock.
+- **Workers and your people**: *places* are the workers the buildings at work need (stopped or damaged ones do not count).
+  Each place is filled by one of *your people* (sheltered, fed, no wage, 1 tool a day), by a *hired worker* (paid a wage, own tools), or stays *empty* (the building runs in proportion).
+  Your people who are not at work are *idle*, either for want of tools or because there is no place for them. The top bar reads `Workers filled/places · Yours housed/room, N idle`.
 - Day order: the standing orders and automation run at dawn, so the manual and automatic trades share one day's allowance.
 
 ![Railways](docs/rails.png)
+
+![Walls and the goods tab](docs/walls.png)
+
+![The Production tab](docs/ledger.png)
 
 ## Art
 
