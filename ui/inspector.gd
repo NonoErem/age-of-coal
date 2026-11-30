@@ -96,10 +96,16 @@ func refresh() -> void:
             var nx: Dictionary = state.next_level(b)
             if not nx.is_empty():
                 var base_def: Dictionary = state.data["buildings"][b["type"]]
-                var outs: Array = []
-                for r in base_def["outputs"]:
-                    outs.append("%s %s" % [str(snappedf(float(base_def["outputs"][r]) * float(nx["output_mult"]), 0.1)), str(res[r]["name"]).to_lower()])
-                lv_line += " Next: %s, %s a day (times richness) with %d workers, upkeep %s a day. The deposit runs out sooner." % [str(nx["name"]), ", ".join(outs), int(nx["crew"]), Style.money0(int(nx["upkeep_per_day"]))]
+                var gains: Array = []
+                if not base_def["outputs"].is_empty():
+                    var outs: Array = []
+                    for r in base_def["outputs"]:
+                        outs.append("%s %s" % [str(snappedf(float(base_def["outputs"][r]) * float(nx.get("output_mult", 1.0)), 0.1)), str(res[r]["name"]).to_lower()])
+                    gains.append("%s a day (times richness)" % ", ".join(outs))
+                if nx.has("food_capacity"):
+                    gains.append("keeps %d food, spoiling %s%% a day" % [int(nx["food_capacity"]), str(snappedf(float(nx.get("spoil_per_day", 0.0)) * 100.0, 0.01))])
+                gains.append("%d worker%s, upkeep %s a day" % [int(nx["crew"]), "" if int(nx["crew"]) == 1 else "s", Style.money0(int(nx["upkeep_per_day"]))])
+                lv_line += " Next: %s: %s.%s" % [str(nx["name"]), ", ".join(gains), " The deposit runs out sooner." if str(def["kind"]) == "extractor" else ""]
             else:
                 lv_line += " Fully upgraded."
             lines.append(lv_line)
@@ -155,7 +161,7 @@ func refresh() -> void:
                     lines.append("Ready. It lights up when night falls." if Crisis.darkness(state) <= 0.0 else "Dark: nobody to run it.")
             lines.append("Lights defenses within %d tiles, burns %s a night. Darkness now %d%%. Health %d of %d." % [int(def["range"]), Style.items_text(def.get("supplies", {}), res), int(round(Crisis.darkness(state) * 100.0)), int(b["health"]), Crisis.max_health(state, b)])
         elif def["kind"] == "granary":
-            lines.append("Keeps %d food. In store: %d of %d food, spoiling %s%% a day." % [int(def["food_capacity"]), state.food_stored(), state.food_capacity(), str(float(state.data["balance"]["people"]["spoil_per_day"]) * 100.0)])
+            lines.append("Keeps %d food, spoiling %s%% a day here. In all your granaries: %d of %d food, about %s spoiling a day (the best granaries fill first)." % [int(def["food_capacity"]), str(snappedf(float(def.get("spoil_per_day", 0.0)) * 100.0, 0.01)), state.food_stored(), state.food_capacity(), str(snappedf(People.spoil_rate_units(state, state.food_stored()), 0.1))])
         elif def["kind"] == "wall":
             if damaged:
                 lines.append("Damaged: %d of %d health. Mends %d a day on days nothing hits it." % [int(b["health"]), Crisis.max_health(state, b), int(def["mend_per_day"])])

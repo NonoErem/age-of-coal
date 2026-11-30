@@ -138,7 +138,7 @@ func in_yard(id: String) -> bool:
 func food_capacity() -> int:
     var total: int = int(data["balance"].get("people", {}).get("base_food_storage", 0))
     for b in buildings:
-        var def: Dictionary = data["buildings"][b["type"]]
+        var def: Dictionary = def_of(b)
         if def["kind"] == "granary":
             total += int(def["food_capacity"])
     return total
@@ -184,6 +184,16 @@ func stored_units() -> int:
 
 func free_space() -> int:
     return maxi(0, capacity() - stored_units())
+
+
+## Mines and quarries leave the last share of the store (balance.storage_reserve) to the factories,
+## so a store full of ore never stops the munitions works or the furnaces from putting out what they make.
+func storage_reserve() -> int:
+    return int(ceil(float(capacity()) * float(data["balance"].get("storage_reserve", 0.0))))
+
+
+func free_space_for_mines() -> int:
+    return maxi(0, capacity() - storage_reserve() - stored_units())
 
 
 # ---------- market commands ----------
@@ -478,6 +488,10 @@ func def_of(b: Dictionary) -> Dictionary:
         d["outputs"] = outs
         d["crew"] = int(up.get("crew", base.get("crew", 0)))
         d["upkeep_per_day"] = int(up.get("upkeep_per_day", base["upkeep_per_day"]))
+        # Anything else the level sets (a granary's food_capacity and spoil_per_day, say) replaces the base value.
+        for k in up:
+            if not ["name", "output_mult", "build_cost", "materials", "crew", "upkeep_per_day"].has(k):
+                d[k] = up[k]
         d["level_name"] = str(up["name"])
         _level_defs[key] = d
     return _level_defs[key]

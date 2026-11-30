@@ -46,11 +46,14 @@
     "hunger_leave": 0.25,
     "arrivals_share": 0.15,
     "arrivals_min": 2,
-    "base_food_storage": 0
+    "base_food_storage": 0,
+    "unsafe_leave_share": 0.1,
+    "ammo_warn_days": 5
   },
   "rules": {
     "max_rules": 12,
     "max_level": 5000,
     "max_per_day": 500
-  }
+  },
+  "storage_reserve": 0.1
 }

@@ -122,7 +122,7 @@ func _init() -> void:
     var unit_coal: int = gf.market.quote_buy("coal", 10)
     check(unit_food < unit_coal, "food is cheap (%d against %d for 10 coal)" % [unit_food, unit_coal])
     gf.advance_day()
-    check(gf.stock("food") == 398, "400 food spoils 0.5%%: 2 a day (%d)" % gf.stock("food"))
+    check(gf.stock("food") == 396, "400 food spoils 1%% a day in a plain granary: 4 (%d)" % gf.stock("food"))
     var gs2 = game_at(20)
     put_near(gs2, "granary", 12, 10)
     gs2.buy("food", 10)
@@ -144,7 +144,14 @@ func _init() -> void:
     check(near(Crisis.hire_share(g, int(oven["x"]), int(oven["y"])), 1.0) and int(oven["crew_hired"]) == 5, "under a supplied battery it has all 5")
     g.inventory["munitions"] = 0
     People.staff(g)
-    check(int(oven["crew_hired"]) == 4, "a battery with no munitions makes nobody feel safe")
+    check(int(oven["crew_hired"]) == 5, "an empty magazine alone does not scare anyone while nothing comes in range")
+    bat["status"] = "no_ammo"
+    g.stop_version += 1
+    People.staff(g)
+    check(int(oven["crew_hired"]) == 4, "but a battery that had nothing to fire at a creature makes nobody feel safe")
+    g.inventory["munitions"] = 50
+    People.staff(g)
+    check(int(oven["crew_hired"]) == 5, "and munitions back in stock put it right at once")
     g.inventory["munitions"] = 50
     var g1 = game_at(landing + 365)
     var o1: Dictionary = put_near(g1, "coke_oven", 12, 10)
@@ -222,8 +229,19 @@ func _init() -> void:
     gh.advance_day()
     check(gh.people >= before, "fed again, they stop leaving and newcomers return")
     gh.demolish(int(nest["uid"]))
+    var before_unsafe: int = gh.people
     gh.advance_day()
-    check(gh.people == 0 and gh.people_news.any(func(n: Dictionary) -> bool: return n["kind"] == "homeless"), "without its defense the shelter empties at once")
+    check(gh.people == before_unsafe - int(ceil(before_unsafe * 0.1)) and gh.people_news.any(func(n: Dictionary) -> bool: return n["kind"] == "unsafe"), "without its defense a tenth leave each day, and you are told (%d of %d)" % [gh.people, before_unsafe])
+    for i in 5:
+        gh.advance_day()
+    check(gh.people < before_unsafe and gh.people > 0 and not gh.people_news.any(func(n: Dictionary) -> bool: return n["kind"] == "unsafe"), "they keep leaving, told only once (%d)" % gh.people)
+    var shel_b: Dictionary = {}
+    for b in gh.buildings:
+        if str(b["type"]) == "shelter":
+            shel_b = b
+    gh.demolish(int(shel_b["uid"]))
+    gh.advance_day()
+    check(gh.people == 0 and gh.people_news.any(func(n: Dictionary) -> bool: return n["kind"] == "homeless"), "with the shelter itself gone they leave at once")
 
     print("A granary lost")
     var gl = game_at(landing)

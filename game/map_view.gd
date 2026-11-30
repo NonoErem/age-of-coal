@@ -597,11 +597,11 @@ func _draw_building(b: Dictionary, font: Font) -> void:
     draw_circle(dot, 5.0, Style.INK)
     draw_circle(dot, 3.5, _status_color(str(b["status"])))
     # Short of workers: a little figure in the top left corner.
-    # Upgrade level: one thin bar per level above the first, stacked in the bottom right corner (above any damage bar).
+    # Upgrade level: one thin bar per level above the first, stacked in the bottom left corner (above any damage bar), clear of the deposit ring on the right.
     var lvl: int = state.level_of(b)
     for i in range(1, lvl):
         var bw: float = maxf(6.0, tile * 0.28)
-        var pr := Rect2(r.position + Vector2(r.size.x - bw - 2.0, r.size.y - 10.0 - 4.0 * float(i - 1)), Vector2(bw, 3))
+        var pr := Rect2(r.position + Vector2(2.0, r.size.y - 10.0 - 4.0 * float(i - 1)), Vector2(bw, 3))
         draw_rect(pr, Style.GOOD)
         draw_rect(pr, Style.INK, false, 1.0)
     var crew: int = int(state.def_of(b).get("crew", 0))

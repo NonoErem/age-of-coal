@@ -205,12 +205,44 @@ To regenerate the screenshots: `xvfb-run -a godot --path . --rendering-driver op
 - Like building, each upgrade can be paid **with money** (cheaper labour during the invasion lowers it) **or with goods** (always the same). Both buttons show in the building's panel.
 - The trade-off: the deposit is the same size, so a mechanised pit empties it **2.2 times faster**, and it needs more workers (more of your people, more tools, or more wages).
 - Not while damaged (repair first) or worked out. Demolishing gives back 30% of everything paid, upgrades included.
-- The panel shows "Level 2 of 3" and what the next level gives; the map marks each level above the first with a thin green bar in the corner of the tile.
+- The panel shows "Level 2 of 3" and what the next level gives; the map marks each level above the first with a thin green bar in the bottom-left corner of the tile.
 - Saves keep each building's level and the goods it took (earlier saves of version 12 load as level 1). A save with a level the data does not have is refused.
 - Any building type can get upgrades by adding an `"upgrades"` list (name, output_mult, crew, upkeep_per_day, build_cost, materials): factories could follow.
 - Sam's checks: `tests/upgrades_test.gd` (28 checks).
 
 ![Upgraded mines](docs/upgrades.png)
+
+## Holding out: munitions, storage and leaving shelters (from a player's day-1069 collapse)
+
+A player's save (day 1038, 392 buildings, 740 people) lost every one of its people on day 1069, though it had food and tools. The chain:
+the upgraded mines dug more than the 60-a-day shipping limit let the rules sell, the store filled, the munitions works stopped
+("storage is full"), the guns used up the last shells, every shelter became unprotected at once, and all 740 people left in one day.
+Without them nobody ran the works, and the base never recovered. Four changes:
+
+- **Mines leave the last 10% of the store to the factories** (`balance.storage_reserve`): a store full of ore no longer stops the munitions works or the furnaces.
+- **A defense protects unless it had nothing to fire** at a creature in range (and there is still nothing in stock). Before, guns that fired all of the day's shells ended the day "unsupplied".
+- **People in unprotected shelters leave a tenth a day** (`balance.people.unsafe_leave_share`), with a telegram; newcomers only settle under protection. A shelter that is destroyed or stopped still empties at once.
+- **Munitions warning**: when the stock covers fewer than 5 days of the guns' use (`ammo_warn_days`), the log says how many days are left.
+
+Replaying the save untouched, the defenses now hold; the next trouble is food, about day 1104, after the food order ends.
+
+## Granary levels
+
+| Level | Food kept | Spoils a day | Money | Goods |
+|---|---|---|---|---|
+| Granary | 400 | 1% | $800 (build) | 3 steel, 5 tools |
+| Cold store | 700 | 0.1% | $600 | 3 steel, 2 tools, 4 copper ingots |
+| Sealed silo | 1,000 | 0% | $1,000 | 5 steel, 1 machinery, 4 copper ingots |
+
+Food fills the best granaries first, so it spoils only in the worst ones still needed. Upgrades can set any value of the building (here `food_capacity` and `spoil_per_day`).
+
+## The Production tab: before and after trade
+
+Columns: Made, Used, **Before trade** (made - used: what your works alone add or take), Traded, **After trade** (how the stock really moved), Lasts.
+Below the table, the day's stock change valued at today's prices, before and after trade. Damaged walls are no longer listed under "Needs attention": they mend by themselves.
+Upgrade level bars now sit in the bottom-left corner of the tile, clear of the deposit ring.
+
+![The Production tab with the two totals](docs/production_two_totals.png)
 
 ## Speed on a large base
 

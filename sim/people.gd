@@ -174,11 +174,23 @@ static func totals(state) -> Dictionary:
 # ---------- housing and food ----------
 
 ## Places in shelters where refugees will stay: shelters you have not stopped, on ground a supplied defense protects.
+## Places in shelters a supplied defense protects: where newcomers settle and where people stay.
 static func housing(state) -> int:
     var total: int = 0
     for b in state.buildings:
         var def: Dictionary = state.data["buildings"][b["type"]]
         if str(def["kind"]) == "shelter" and shelter_open(state, b):
+            total += int(def.get("housing", 0))
+    return total
+
+
+## Places under a roof, protected or not (shelters not stopped). People without one leave at once;
+## people in an unprotected shelter leave a share at a time (balance.people.unsafe_leave_share).
+static func roofs(state) -> int:
+    var total: int = 0
+    for b in state.buildings:
+        var def: Dictionary = state.data["buildings"][b["type"]]
+        if str(def["kind"]) == "shelter" and not bool(b.get("stopped", false)):
             total += int(def.get("housing", 0))
     return total
 
@@ -201,18 +213,40 @@ static func food_days(state) -> int:
 
 
 ## Granary goods spoil a little every day (fractions carry over, so small stocks spoil too).
+## Food spoils at the rate of the granary it is kept in. It goes to the best granaries first (the lowest spoilage),
+## so a Sealed silo keeps its share with no loss at all. Any beyond the granaries spoils at balance.people.spoil_per_day.
 static func spoil(state) -> int:
-    var rate: float = float(cfg(state).get("spoil_per_day", 0.0))
     var lost: int = 0
     for id in state.data["resources"]:
         if str(state.data["resources"][id].get("store", "")) != "granary" or state.stock(id) <= 0:
             continue
-        var acc: float = float(state.spoil_carry.get(id, 0.0)) + float(state.stock(id)) * rate
-        var whole: int = mini(int(floor(acc)), state.stock(id))
+        var acc: float = float(state.spoil_carry.get(id, 0.0)) + spoil_rate_units(state, state.stock(id))
+        var whole: int = mini(int(floor(acc + 1e-9)), state.stock(id))
         state.spoil_carry[id] = acc - float(whole)
         state.take(id, whole, "spoiled")
         lost += whole
     return lost
+
+
+## Units of `stored` food expected to spoil in a day, granary by granary.
+static func spoil_rate_units(state, stored: int) -> float:
+    var stores: Array = []   # [rate, capacity]
+    for b in state.buildings:
+        var def: Dictionary = state.def_of(b)
+        if str(def["kind"]) == "granary":
+            stores.append([float(def.get("spoil_per_day", cfg(state).get("spoil_per_day", 0.0))), int(def.get("food_capacity", 0))])
+    stores.sort_custom(func(a, b2): return float(a[0]) < float(b2[0]))
+    var left: int = stored
+    var units: float = 0.0
+    for st in stores:
+        var n: int = mini(left, int(st[1]))
+        units += float(n) * float(st[0])
+        left -= n
+        if left <= 0:
+            break
+    if left > 0:
+        units += float(left) * float(cfg(state).get("spoil_per_day", 0.0))
+    return units
 
 
 ## The end of the day for your people: food spoils, they eat, the hungry and the homeless leave, newcomers arrive.
@@ -240,13 +274,29 @@ static func run_day(state) -> void:
             state.people_flags["hungry"] = true
         else:
             state.people_flags["hungry"] = false
-    # Room: if shelters were lost or left unprotected, the people who no longer have a place go.
+    # Room. People whose shelter was destroyed (or stopped) have no roof and go at once.
     var room: int = housing(state)
-    if state.people > room:
-        var gone: int = state.people - room
-        state.people = room
+    var roof: int = roofs(state)
+    if state.people > roof:
+        var gone: int = state.people - roof
+        state.people = roof
         state.people_stats["left"] = int(state.people_stats.get("left", 0)) + gone
         state.people_news.append({"kind": "homeless", "left": gone})
+    # People in shelters no supplied defense protects any more (the guns ran out of ammunition, or were lost)
+    # leave a share a day, not all at once: there is time to bring munitions or build a defense.
+    if state.people > room:
+        var scared: int = state.people - room
+        var leave2: int = mini(scared, int(ceil(float(scared) * float(c.get("unsafe_leave_share", 0.1)))))
+        state.people -= leave2
+        state.people_stats["left"] = int(state.people_stats.get("left", 0)) + leave2
+        if not bool(state.people_flags.get("unsafe", false)):
+            state.people_news.append({"kind": "unsafe", "left": leave2, "scared": scared})
+        state.people_flags["unsafe"] = true
+    elif bool(state.people_flags.get("unsafe", false)):
+        state.people_flags["unsafe"] = false
+        if state.people > 0:
+            state.people_news.append({"kind": "safe_again", "count": state.people})
+    _warn_ammo(state)
     # Newcomers: only once the creatures have landed, and only while there is food to share.
     if Crisis.landed(state) and room > state.people and state.stock("food") > 0:
         var free: int = room - state.people
@@ -261,6 +311,30 @@ static func run_day(state) -> void:
         state.people_flags["full"] = state.people >= room
     elif state.people < room:
         state.people_flags["full"] = false
+
+
+## Munitions running low while the guns fire: say how many days are left, once, before the shelters lose their protection.
+static func _warn_ammo(state) -> void:
+    var used: int = 0
+    var ammo_goods: Array = []
+    for id in state.data["buildings"]:
+        for res in state.data["buildings"][id].get("ammo", {}):
+            if not ammo_goods.has(res):
+                ammo_goods.append(res)
+    for res in ammo_goods:
+        used -= int(state.flows.get(res, {}).get("ammunition", 0))
+    if used <= 0:
+        return
+    var stock: int = 0
+    for res in ammo_goods:
+        stock += state.stock(res)
+    var days: int = int(floor(float(stock) / float(used)))
+    if days < int(cfg(state).get("ammo_warn_days", 5)):
+        if not bool(state.people_flags.get("ammo_low", false)):
+            state.people_flags["ammo_low"] = true
+            state.people_news.append({"kind": "ammo_low", "days": days, "used": used, "stock": stock})
+    elif days >= 2 * int(cfg(state).get("ammo_warn_days", 5)):
+        state.people_flags["ammo_low"] = false
 
 
 static func to_dict(state) -> Dictionary:

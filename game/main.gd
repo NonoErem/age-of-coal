@@ -657,7 +657,14 @@ func _log_people() -> void:
             "hungry":
                 log_message("Your people are going hungry! %d left today. Buy food, and build granaries to keep it." % int(n["left"]), "bad")
             "homeless":
-                log_message("%d of your people had nowhere safe to sleep and left. A shelter was lost, or no supplied defense reaches it any more." % int(n["left"]), "warn")
+                log_message("%d of your people lost their shelter and left." % int(n["left"]), "warn")
+            "unsafe":
+                _telegram("THE GUNS ARE SILENT", "No supplied defense protects some of your shelters any more: %d people live in them. Every day a tenth of them will leave, and no one new will come, until a defense with ammunition covers them again.\n\nBuy or make munitions, or build a defense next to them." % int(n["scared"]))
+                log_message("%d of your people are in shelters no supplied defense protects: a tenth of them leave each day (%d today). Bring munitions or build a defense." % [int(n["scared"]), int(n["left"])], "bad")
+            "safe_again":
+                log_message("Your shelters are protected again. Nobody else is leaving.", "good")
+            "ammo_low":
+                log_message("Munitions are running low: %d left, %d fired today, about %d day%s. When they run out the defenses fall silent and your shelters are no longer protected." % [int(n["stock"]), int(n["used"]), int(n["days"]), "" if int(n["days"]) == 1 else "s"], "bad")
 
 
 func _log_crisis() -> void:

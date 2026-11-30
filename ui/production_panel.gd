@@ -47,10 +47,16 @@ const ATTENTION := ["paused_missing_input", "depleted", "paused_storage_full", "
 
 
 static func _needs_attention(def: Dictionary, b: Dictionary) -> bool:
+    if str(def["kind"]) == "wall":
+        return false   # walls mend by themselves
     return ATTENTION.has(str(b["status"])) or (str(def["kind"]) == "defense" and int(b.get("health", 0)) < int(def.get("health", 0)))
 
 
 ## The tab badge alone, without rebuilding the panel (it is rebuilt only while it is on screen).
+func _signed_money(cents: float) -> String:
+    return ("+" if cents >= 0.0 else "-") + Style.money0(int(round(absf(cents))))
+
+
 func count_attention() -> void:
     attention_count = 0
     var defs: Dictionary = state.data["buildings"]
@@ -81,6 +87,8 @@ func refresh() -> void:
             text = "%s (%d,%d): paused, missing %s" % [str(def["name"]), int(b["x"]), int(b["y"]), Style.names_text(b["missing"], res)]
         elif status == "paused_storage_full":
             text = "%s (%d,%d): stopped, storage is full" % [str(def["name"]), int(b["x"]), int(b["y"])]
+        elif status == "damaged" and str(def["kind"]) == "track":
+            text = "%s (%d,%d): damaged, the line is cut here until repaired (%d health left)" % [str(def["name"]), int(b["x"]), int(b["y"]), int(b["health"])]
         elif status == "damaged":
             text = "%s (%d,%d): damaged, idle until repaired (%d health left)" % [str(def["name"]), int(b["x"]), int(b["y"]), int(b["health"])]
         elif status == "no_ammo":
@@ -136,16 +144,18 @@ func refresh() -> void:
     box.add_child(HSeparator.new())
     box.add_child(_heading("Stock changes, last day"))
     var flows: Dictionary = state.last_flows
-    var expl: Label = _label("Made: by your mines and factories. Used: by factories, searchlights, guns, your people, building and repairs, spoilage and losses. Traded: bought and sold at the market (your own trades and automation) and delivered on contracts. Change = made - used + traded: exactly how the stock moved. Hover a number for the detail.", 11, Style.INK_SOFT)
+    var expl: Label = _label("Made: by your mines and factories. Used: by factories, searchlights, guns, your people, building and repairs, spoilage and losses. Before trade = made - used: what your works alone add or take. Traded: bought and sold at the market (by hand and automation) and delivered on contracts. After trade = before trade + traded: exactly how the stock moved. Hover a number for the detail.", 11, Style.INK_SOFT)
     expl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     box.add_child(expl)
     var head := HBoxContainer.new()
     head.add_theme_constant_override("separation", 4)
     head.add_child(Style.icon_rect(null, 0))
-    for h in [["Resource", 96, HORIZONTAL_ALIGNMENT_LEFT], ["Stock", 50, HORIZONTAL_ALIGNMENT_RIGHT], ["Made", 44, HORIZONTAL_ALIGNMENT_RIGHT], ["Used", 44, HORIZONTAL_ALIGNMENT_RIGHT], ["Traded", 50, HORIZONTAL_ALIGNMENT_RIGHT], ["Change", 52, HORIZONTAL_ALIGNMENT_RIGHT], ["Lasts", 56, HORIZONTAL_ALIGNMENT_RIGHT]]:
+    for h in [["Resource", 92, HORIZONTAL_ALIGNMENT_LEFT], ["Stock", 46, HORIZONTAL_ALIGNMENT_RIGHT], ["Made", 40, HORIZONTAL_ALIGNMENT_RIGHT], ["Used", 40, HORIZONTAL_ALIGNMENT_RIGHT], ["Before\ntrade", 46, HORIZONTAL_ALIGNMENT_RIGHT], ["Traded", 46, HORIZONTAL_ALIGNMENT_RIGHT], ["After\ntrade", 46, HORIZONTAL_ALIGNMENT_RIGHT], ["Lasts", 50, HORIZONTAL_ALIGNMENT_RIGHT]]:
         head.add_child(_label(str(h[0]), 11, Style.INK_SOFT, int(h[1]), int(h[2])))
     box.add_child(head)
     var shown: int = 0
+    var value_before: float = 0.0
+    var value_after: float = 0.0
     for id in res:
         var f: Dictionary = flows.get(id, {})
         var s: int = state.stock(id)
@@ -168,6 +178,9 @@ func refresh() -> void:
                 u -= q
                 used_parts.append("%s %d" % [str(CAUSE_NAMES.get(cause, cause)), -q])
         var change: int = m - u + t
+        var price: float = state.market.spot_price(id)   # cents a unit, today
+        value_before += float(m - u) * price
+        value_after += float(change) * price
         var lasts: String = ""
         var lasts_color: Color = Style.INK_SOFT
         var burn: int = m - u
@@ -182,25 +195,43 @@ func refresh() -> void:
         var r := HBoxContainer.new()
         r.add_theme_constant_override("separation", 4)
         r.add_child(Style.icon_rect(ArtLibrary.resource_icon(id, 18), 18, Color.html(str(res[id]["color"]))))
-        r.add_child(_label(str(res[id]["name"]), 13, Style.INK, 78))
-        r.add_child(_label(str(s), 13, Style.INK, 50, HORIZONTAL_ALIGNMENT_RIGHT))
-        r.add_child(_label(str(m), 13, Style.INK_SOFT, 44, HORIZONTAL_ALIGNMENT_RIGHT))
-        var ul: Label = _label(str(u), 13, Style.INK_SOFT, 44, HORIZONTAL_ALIGNMENT_RIGHT)
+        r.add_child(_label(str(res[id]["name"]), 13, Style.INK, 74))
+        r.add_child(_label(str(s), 13, Style.INK, 46, HORIZONTAL_ALIGNMENT_RIGHT))
+        r.add_child(_label(str(m), 13, Style.INK_SOFT, 40, HORIZONTAL_ALIGNMENT_RIGHT))
+        var ul: Label = _label(str(u), 13, Style.INK_SOFT, 40, HORIZONTAL_ALIGNMENT_RIGHT)
         ul.mouse_filter = Control.MOUSE_FILTER_PASS
         ul.tooltip_text = "Used: " + (", ".join(used_parts) if not used_parts.is_empty() else "nothing")
         r.add_child(ul)
-        var tl: Label = _label("%+d" % t if t != 0 else "0", 13, Style.INK_SOFT, 50, HORIZONTAL_ALIGNMENT_RIGHT)
+        var before: int = m - u
+        r.add_child(_label("%+d" % before if before != 0 else "0", 13, Style.GOOD if before > 0 else (Style.BAD if before < 0 else Style.INK_SOFT), 46, HORIZONTAL_ALIGNMENT_RIGHT))
+        var tl: Label = _label("%+d" % t if t != 0 else "0", 13, Style.INK_SOFT, 46, HORIZONTAL_ALIGNMENT_RIGHT)
         tl.mouse_filter = Control.MOUSE_FILTER_PASS
         tl.tooltip_text = "Traded: " + (", ".join(trade_parts) if not trade_parts.is_empty() else "nothing")
         r.add_child(tl)
-        r.add_child(_label("%+d" % change, 13, Style.GOOD if change > 0 else (Style.BAD if change < 0 else Style.INK_SOFT), 52, HORIZONTAL_ALIGNMENT_RIGHT))
-        var ll: Label = _label(lasts, 12, lasts_color, 56, HORIZONTAL_ALIGNMENT_RIGHT)
+        r.add_child(_label("%+d" % change if change != 0 else "0", 13, Style.GOOD if change > 0 else (Style.BAD if change < 0 else Style.INK_SOFT), 46, HORIZONTAL_ALIGNMENT_RIGHT))
+        var ll: Label = _label(lasts, 12, lasts_color, 50, HORIZONTAL_ALIGNMENT_RIGHT)
         ll.mouse_filter = Control.MOUSE_FILTER_PASS
         ll.tooltip_text = "How long the stock lasts if made - used stays the same and nothing is bought."
         r.add_child(ll)
         box.add_child(r)
     if shown == 0:
         box.add_child(_label("Nothing produced or stored yet.", 13, Style.INK_SOFT))
+    else:
+        var tot := HBoxContainer.new()
+        tot.add_theme_constant_override("separation", 4)
+        var tl2: Label = _label("Total value of the day's stock change, at today's prices:", 12, Style.INK, 0)
+        tl2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        tl2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        tot.add_child(tl2)
+        var vb: Label = _label("before trade %s" % _signed_money(value_before), 12, Style.GOOD if value_before >= 0.0 else Style.BAD)
+        vb.tooltip_text = "What your works added to (or took from) your stock, valued at today's market prices."
+        vb.mouse_filter = Control.MOUSE_FILTER_PASS
+        tot.add_child(vb)
+        var va: Label = _label("after trade %s" % _signed_money(value_after), 12, Style.GOOD if value_after >= 0.0 else Style.BAD)
+        va.tooltip_text = "The same after the day's buying, selling and contracts: the money side of those shows in your cash instead."
+        va.mouse_filter = Control.MOUSE_FILTER_PASS
+        tot.add_child(va)
+        box.add_child(tot)
     if state.last_flow_end.is_empty():
         box.add_child(_label("The changes appear after the first day.", 12, Style.INK_SOFT))
     else:

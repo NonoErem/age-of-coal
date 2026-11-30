@@ -206,7 +206,9 @@ func refresh() -> void:
             tip.append("Each person eats %s food a day, from your granaries" % str(float(state.data["balance"]["people"]["ration"])))
             tip.append("%d health. Goes on free ground" % int(def.get("health", 110)))
         elif def["kind"] == "granary":
-            tip.append("Keeps %d food. Food keeps nowhere else, and spoils a little every day (%s%%)" % [int(def["food_capacity"]), str(float(state.data["balance"]["people"]["spoil_per_day"]) * 100.0)])
+            tip.append("Keeps %d food. Food keeps nowhere else, and spoils %s%% a day here" % [int(def["food_capacity"]), str(snappedf(float(def.get("spoil_per_day", 0.0)) * 100.0, 0.01))])
+            for u in def.get("upgrades", []):
+                tip.append("Upgrade, once built: %s, keeps %d food, spoils %s%% a day" % [str(u["name"]), int(u["food_capacity"]), str(snappedf(float(u["spoil_per_day"]) * 100.0, 0.01))])
             tip.append("Goes on free ground")
         elif def["kind"] == "light":
             tip.append("Lights every defense within %d tiles, so they aim as well at night as by day" % int(def["range"]))

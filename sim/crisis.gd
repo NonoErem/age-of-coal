@@ -396,6 +396,7 @@ static func _defenses_fire(state) -> void:
             state.crisis_stats["kills"] = int(state.crisis_stats["kills"]) + 1
             state.alien_news.append({"kind": "killed", "alien": target["type"], "x": target["x"], "y": target["y"], "by": b["type"]})
     state.aliens = state.aliens.filter(func(a: Dictionary) -> bool: return int(a["hp"]) > 0)
+    state.stop_version += 1   # which defenses had ammunition may have changed: the tile safety is worked out again
 
 
 ## Returns uid -> damage taken today.
@@ -699,9 +700,15 @@ static func wage_drop(state) -> float:
 
 
 ## A defense only protects while it can fire: not stopped, and with ammunition in stock.
+## Does this defense protect the ground around it? Yes unless stopped, or a creature came in range and it had nothing to fire
+## (and there is still none in stock).
+## (Stock alone is not the test: guns that fire all of the day's munitions end the day with an empty store, yet they did fire.)
 static func defense_supplied(state, def: Dictionary, b: Dictionary) -> bool:
     if bool(b.get("stopped", false)):
         return false
+    if str(b.get("status", "")) != STATUS_NO_AMMO:
+        return true
+    # It ran dry: it protects again as soon as there is ammunition for it in stock.
     var ammo: Dictionary = def.get("ammo", {})
     for res in ammo:
         if state.stock(res) < int(ammo[res]):

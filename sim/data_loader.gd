@@ -224,8 +224,8 @@ static func validate(data: Dictionary) -> Array:
         if bool(data["balance"].get("build_materials", false)) and bd.get("materials", {}).is_empty():
             errors.append("building %s: every building needs a goods price (materials)" % id)
         for u in bd.get("upgrades", []):
-            if str(u.get("name", "")) == "" or float(u.get("output_mult", 0.0)) < 1.0 or int(u.get("crew", -1)) < 0 or int(u.get("upkeep_per_day", -1)) < 0 or int(u.get("build_cost", 0)) <= 0:
-                errors.append("building %s: each upgrade needs a name, output_mult of at least 1, crew, upkeep and a money price" % id)
+            if str(u.get("name", "")) == "" or float(u.get("output_mult", 1.0)) < 1.0 or int(u.get("crew", -1)) < 0 or int(u.get("upkeep_per_day", -1)) < 0 or int(u.get("build_cost", 0)) <= 0:
+                errors.append("building %s: each upgrade needs a name, output_mult of at least 1 (if any), crew, upkeep and a money price" % id)
             for res in u.get("materials", {}):
                 if not data["resources"].has(res) or int(u["materials"][res]) < 1:
                     errors.append("building %s: upgrade %s takes an unknown good or none of it: %s" % [id, str(u.get("name", "")), res])
