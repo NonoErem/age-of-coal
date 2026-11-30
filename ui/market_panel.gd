@@ -8,6 +8,7 @@ const MarketEvents = preload("res://sim/market_events.gd")
 const Companies = preload("res://sim/companies.gd")
 const ArtLibrary = preload("res://game/art_library.gd")
 
+signal traded()   # a buy or a sale went through (for the sound)
 signal changed()
 signal message(text: String, kind: String)
 
@@ -266,6 +267,7 @@ func _on_buy() -> void:
     var qty: int = int(qty_box.value)
     var r: Dictionary = state.buy(selected_id, qty)
     if r["ok"]:
+        traded.emit()
         message.emit("Bought %d %s for %s." % [qty, str(state.data["resources"][selected_id]["name"]).to_lower(), Style.money(int(r["cost"]))], "info")
     else:
         message.emit("Cannot buy: %s" % _why(r), "warn")
@@ -276,6 +278,7 @@ func _on_sell() -> void:
     var qty: int = int(qty_box.value)
     var r: Dictionary = state.sell(selected_id, qty)
     if r["ok"]:
+        traded.emit()
         message.emit("Sold %d %s for %s." % [qty, str(state.data["resources"][selected_id]["name"]).to_lower(), Style.money(int(r["revenue"]))], "info")
     else:
         message.emit("Cannot sell: %s" % _why(r), "warn")

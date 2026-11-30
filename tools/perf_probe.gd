@@ -6,6 +6,7 @@ const Crisis = preload("res://sim/crisis.gd")
 const People = preload("res://sim/people.gd")
 const Rails = preload("res://sim/rails.gd")
 const Production = preload("res://sim/production.gd")
+const Soundscape = preload("res://sim/soundscape.gd")
 
 var scene: Control
 
@@ -63,6 +64,10 @@ func _initialize() -> void:
     for i in 10:
         Rails.connected_map(s)
     print("Rails.connected_map x10: " + ms(st))
+    st = t0()
+    for i in 10:
+        Soundscape.mix(s, scene.map_view.visible_range())
+    print("Soundscape.mix x10: " + ms(st))
     st = t0()
     for i in 10:
         Production.current_upkeep(s)

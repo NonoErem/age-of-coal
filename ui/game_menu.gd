@@ -13,6 +13,8 @@ signal new_game_requested()
 signal quit_requested()
 signal display_changed(window_key: String, ui_scale: float)
 signal night_changed(strength: float)
+signal volume_changed(bus: String, value: float)
+signal mute_unfocused_changed(on: bool)
 
 var save_dir: String = SaveManager.DEFAULT_DIR
 var has_progress: bool = false
@@ -20,6 +22,9 @@ var rows_box: VBoxContainer
 var window_pick: OptionButton
 var scale_pick: OptionButton
 var night_pick: OptionButton
+var volume_sliders: Dictionary = {}   # bus -> HSlider
+var mute_check: CheckBox
+var _quiet: bool = false              # true while showing the settings, so no change is announced
 var bottom_box: HBoxContainer
 var message_label: Label
 var confirming: Dictionary = {}  # {"kind": "save" | "load" | "new", "slot": String}
@@ -88,6 +93,49 @@ func setup() -> void:
     night_pick.item_selected.connect(func(i: int) -> void: night_changed.emit(float(DisplaySettings.NIGHTS[i])))
     display_row.add_child(night_pick)
 
+    var sound_row := HBoxContainer.new()
+    sound_row.add_theme_constant_override("separation", 8)
+    box.add_child(sound_row)
+    var sound_label := Label.new()
+    sound_label.text = "Sound"
+    sound_label.custom_minimum_size = Vector2(72, 0)
+    sound_label.add_theme_font_size_override("font_size", 15)
+    sound_row.add_child(sound_label)
+    var grid := GridContainer.new()
+    grid.columns = 4
+    grid.add_theme_constant_override("h_separation", 8)
+    sound_row.add_child(grid)
+    var tips := {
+        "master": "Everything.",
+        "ambience": "Wind, works, railways, the crisis drone, searchlights, creatures.",
+        "effects": "Guns firing, buildings lost, creatures landing.",
+        "interface": "Building, demolishing, upgrading, trading, telegrams.",
+    }
+    for bus in DisplaySettings.SOUND_BUSES:
+        var l := Label.new()
+        l.text = str(bus).capitalize()
+        l.add_theme_font_size_override("font_size", 13)
+        grid.add_child(l)
+        var sl := HSlider.new()
+        sl.min_value = 0.0
+        sl.max_value = 1.0
+        sl.step = 0.05
+        sl.custom_minimum_size = Vector2(120, 0)
+        sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+        sl.tooltip_text = tips[bus]
+        sl.value_changed.connect(func(v: float) -> void:
+            if not _quiet:
+                volume_changed.emit(str(bus), v))
+        grid.add_child(sl)
+        volume_sliders[bus] = sl
+    mute_check = CheckBox.new()
+    mute_check.text = "Mute when the game is in the background"
+    mute_check.add_theme_font_size_override("font_size", 13)
+    mute_check.toggled.connect(func(on: bool) -> void:
+        if not _quiet:
+            mute_unfocused_changed.emit(on))
+    box.add_child(mute_check)
+
     message_label = Label.new()
     message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     message_label.add_theme_font_size_override("font_size", 13)
@@ -111,6 +159,15 @@ func set_display(window_key: String, ui_scale: float, night: float = 1.0) -> voi
         if is_equal_approx(float(DisplaySettings.SCALES[i]), ui_scale):
             idx = i
     scale_pick.select(idx)
+
+
+## Shows the current sound settings without announcing a change.
+func set_sound(volumes: Dictionary, mute_unfocused: bool) -> void:
+    _quiet = true
+    for bus in volume_sliders:
+        volume_sliders[bus].value = float(volumes.get(bus, 1.0))
+    mute_check.button_pressed = mute_unfocused
+    _quiet = false
 
 
 func _on_display_pick(_index: int) -> void:

@@ -32,6 +32,7 @@ const TimeBar = preload("res://ui/time_bar.gd")
 const Telegram = preload("res://ui/telegram.gd")
 const NightOverlay = preload("res://ui/night_overlay.gd")
 const NightLights = preload("res://ui/night_lights.gd")
+const Audio = preload("res://game/audio.gd")
 
 const SPEEDS := [1, 2, 4]
 
@@ -55,6 +56,7 @@ var time_bar
 var telegram
 var night
 var night_lights
+var audio
 var map_view
 var inspector
 var build_bar
@@ -167,6 +169,7 @@ func _build_ui() -> void:
     market_panel.setup(state)
     market_panel.changed.connect(refresh_all)
     market_panel.message.connect(log_message)
+    market_panel.traded.connect(func() -> void: audio.ui("coin"))
     tabs.add_child(market_panel)
     production_panel = ProductionPanel.new()
     production_panel.name = "Production"
@@ -213,6 +216,9 @@ func _build_ui() -> void:
     night_lights = NightLights.new()
     night_lights.setup(state, map_view)
     add_child(night_lights)
+    audio = Audio.new()
+    add_child(audio)
+    audio.setup(state, map_view, settings)
 
     # The menu goes last so it sits on top of everything.
     menu = GameMenu.new()
@@ -223,6 +229,8 @@ func _build_ui() -> void:
     menu.new_game_requested.connect(new_game)
     menu.display_changed.connect(change_display)
     menu.night_changed.connect(change_night)
+    menu.volume_changed.connect(change_volume)
+    menu.mute_unfocused_changed.connect(change_mute_unfocused)
     menu.quit_requested.connect(func() -> void: get_tree().quit())
     add_child(menu)
     telegram = Telegram.new()
@@ -263,6 +271,19 @@ func change_night(strength: float) -> void:
     menu.show_message("Night darkness: %d%%.%s" % [int(round(strength * 100.0)), "" if saved else " (Could not save the setting.)"], saved)
 
 
+## Sound volumes (menu): applied at once, saved for next time.
+func change_volume(bus: String, value: float) -> void:
+    settings.volumes[bus] = DisplaySettings.snap_volume(value)
+    audio.apply_volumes()
+    settings.save_to()
+
+
+func change_mute_unfocused(on: bool) -> void:
+    settings.mute_unfocused = on
+    audio.apply_volumes()
+    settings.save_to()
+
+
 func change_display(window_key: String, ui_scale: float) -> void:
     settings.window = window_key
     settings.ui_scale = ui_scale
@@ -278,6 +299,7 @@ func change_display(window_key: String, ui_scale: float) -> void:
 
 func open_menu() -> void:
     menu.set_display(settings.window, settings.ui_scale, settings.night)
+    menu.set_sound(settings.volumes, settings.mute_unfocused)
     menu.save_dir = save_dir
     menu.open(state.day > 1 or not state.buildings.is_empty())
 
@@ -392,6 +414,7 @@ func _survey_clicked(x: int, y: int) -> void:
     var res: Dictionary = state.data["resources"]
     var name_text: String = Survey.level_name(state, survey_level)
     var r: Dictionary = state.survey(x, y, survey_level)
+    audio.ui("click" if r["ok"] else "error")
     if not r["ok"]:
         if r["reason"] == "insufficient_funds":
             log_message("Cannot afford a %s: it costs %s." % [name_text.to_lower(), Style.money(int(r["cost"]))], "warn")
@@ -413,6 +436,7 @@ func map_clicked(x: int, y: int) -> void:
         _survey_clicked(x, y)
     elif tool_id != "":
         var r: Dictionary = state.build(tool_id, x, y, pay_mode)
+        audio.ui("build" if r["ok"] else "error")
         var name_text: String = str(state.data["buildings"][tool_id]["name"])
         if r["ok"]:
             var price: String = Style.money(int(r["cost"]))
@@ -470,6 +494,7 @@ func demolish_building(uid: int) -> void:
         return
     var name_text: String = str(state.data["buildings"][b["type"]]["name"])
     var r: Dictionary = state.demolish(uid)
+    audio.ui("demolish" if r["ok"] else "error")
     if r["ok"]:
         log_message("Demolished %s at (%d, %d). Refund %s." % [name_text, int(r["x"]), int(r["y"]), Style.money(int(r["refund"]))], "good")
     else:
@@ -483,6 +508,7 @@ func upgrade_building(uid: int, pay: String = "money") -> void:
         return
     var name_text: String = str(state.data["buildings"][b["type"]]["name"])
     var r: Dictionary = state.upgrade(uid, pay)
+    audio.ui("upgrade" if r["ok"] else "error")
     if r["ok"]:
         log_message("%s at (%d, %d) upgraded to %s for %s." % [name_text, int(b["x"]), int(b["y"]), str(r["name"]), Style.items_text(r["materials"], state.data["resources"]) if pay == "goods" else Style.money(int(r["cost"]))], "good")
     elif str(r["reason"]) == "missing_materials":
@@ -500,6 +526,7 @@ func repair_building(uid: int, pay: String = "money") -> void:
         return
     var name_text: String = str(state.data["buildings"][b["type"]]["name"])
     var r: Dictionary = state.repair(uid, pay)
+    audio.ui("build" if r["ok"] else "error")
     if r["ok"]:
         log_message("Repaired %s at (%d, %d) for %s." % [name_text, int(b["x"]), int(b["y"]), Style.items_text(r["materials"], state.data["resources"]) if pay == "goods" else Style.money(int(r["cost"]))], "good")
     elif str(r["reason"]) == "missing_materials":
@@ -521,11 +548,13 @@ func set_speed(s: int) -> void:
 
 func advance_one_day() -> void:
     state.advance_day()
-    _after_day()
+    _after_day(1.5)
     refresh_all()
 
 
-func _after_day() -> void:
+## spread: how many real seconds this day lasts on screen, to spread its gunfire over.
+func _after_day(spread: float = 2.0) -> void:
+    audio.on_day(spread)
     _log_day()
     var every: int = int(state.data["balance"]["autosave_every_days"])
     if every > 0 and state.day % every == 0:
@@ -546,6 +575,7 @@ func accept_offer_for_test() -> void:
 func _process(delta: float) -> void:
     var day_len: float = float(state.data["balance"]["day_seconds"])
     var ticking: bool = running and not menu.visible and not telegram.visible
+    audio.duck = 0.5 if menu.visible or telegram.visible else 1.0
     top_bar.clock.set_time(acc / day_len, ticking)
     if not ticking:
         return
@@ -554,7 +584,7 @@ func _process(delta: float) -> void:
     while acc >= day_len:
         acc -= day_len
         state.advance_day()
-        _after_day()
+        _after_day(day_len / float(speed))
         advanced = true
     if advanced:
         refresh_all()
@@ -750,6 +780,7 @@ func _log_crisis() -> void:
 
 func _telegram(title: String, body: String) -> void:
     running = false
+    audio.ui("telegraph")
     telegram.show_telegram(title, body)
 
 
@@ -821,6 +852,8 @@ func _on_tab_changed(_i: int) -> void:
 
 
 func refresh_all() -> void:
+    if audio != null:
+        audio.mark_dirty()
     top_bar.refresh(running, speed)
     market_panel.refresh()
     _refresh_heavy(production_panel)

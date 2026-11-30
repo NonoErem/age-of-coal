@@ -261,6 +261,12 @@ func _initialize() -> void:
     scene.menu.set_display("1920x1080", 1.25)
     check(scene.menu.window_pick.get_item_text(scene.menu.window_pick.selected) == "1920 x 1080" and scene.menu.scale_pick.get_item_text(scene.menu.scale_pick.selected) == "Text 125%" and scene.menu.window_pick.item_count == 4, "the menu has a Display row with the window sizes and text sizes")
     scene.menu.set_display(scene.settings.window, scene.settings.ui_scale)
+    check(scene.menu.volume_sliders.size() == 4 and is_equal_approx(scene.menu.volume_sliders["master"].value, scene.settings.volumes["master"]) and scene.menu.mute_check.button_pressed == scene.settings.mute_unfocused, "the menu has a Sound row: Master, Ambience, Effects, Interface, and the background choice")
+    var amb_was: float = scene.settings.volumes["ambience"]
+    scene.menu.volume_sliders["ambience"].value = 0.25
+    check(is_equal_approx(scene.settings.volumes["ambience"], 0.25) and absf(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Ambience")) - linear_to_db(0.25)) < 0.01, "moving a slider changes that sound at once")
+    scene.change_volume("ambience", amb_was)
+    check(scene.audio != null and scene.audio.loops.size() == 8 and scene.market_panel.has_signal("traded"), "the sound player runs with the game, and trades ring the till")
     scene.handle_escape()
     check(not scene.menu.visible, "Esc closes it again")
     scene.set_tool("coal_mine")

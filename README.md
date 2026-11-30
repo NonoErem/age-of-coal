@@ -19,6 +19,7 @@ Godot 4.3+. Open this folder in the Godot project manager and press F5 for the d
     godot --headless --path . -s tests/survey_test.gd     # surveys: areas, depth levels, hidden deposits, costs, saving
     godot --headless --path . -s tests/rules_test.gd      # automation rules: keep/sell, limits, caps, conflicts, churn guard, saving
     godot --headless --path . -s tests/crisis_test.gd     # the invasion: calendar, crash, shipping limits, creatures, defenses, damage, repairs, saving
+    godot --headless --path . -s tests/sound_test.gd      # the sound: the mix from the game state, sound files, volumes, the player
     godot --headless --path . -s tests/ui_smoke_test.gd   # drives the real screen like a player
     godot --headless --path . -s tests/sam_contract_probe.gd  # informational: buy-to-deliver profit per resource
     godot --headless --path . -s tests/sam_event_probe.gd     # informational: profit from speculating on an announced event
@@ -277,6 +278,31 @@ Dev's measurements on a 404-building base with 30 creatures (`tools/perf_probe.g
 - The safety of a tile (defense cover) scanned every building, and staffing and upkeep ask it for each building. Now a map of every tile, kept until a building, the day, a stop or the ammunition changes (`Crisis._safety_map`).
 - The Production and Rivals panels are rebuilt only while on screen (their tab badges are still counted); selecting a tile redraws only the panel and the map.
 
+## Sound (sim/soundscape.gd, game/audio.gd, audio/, tools/make_sounds.py)
+
+Ambience and effects, no music. Every sound is made from scratch by `tools/make_sounds.py` (numpy, scipy, ffmpeg;
+fixed seeds, so it gives the same files every time): no recordings, nothing to license. About 0.7 MB of OGG in `audio/`.
+
+- **What you hear is the state of the game.** `Soundscape.mix(state, view)` gives a volume for each loop, and the player only fades toward it
+  (about 3 seconds for a full fade), so the mix is tested headless. Buildings on screen count fully, the rest of the map at 30%: zooming onto
+  the mines sounds like the mines. Three running works already make a busy sound; works never pass 80%, to keep room for the rest.
+- **Loops:** wind (always; louder over empty land, rougher in the siege), mines (running mines and quarries), furnace (coke ovens, blast furnaces,
+  steelworks, smelters), mill (rolling mill, workshop, machine shop, munitions works), rail (open railway lines), drone (the crisis: 20% in the
+  warning months up to 70% in the collapse, tighter with creatures about), hum (lit searchlights, only in the invasion's darkness), creatures.
+  Which loop a factory feeds is `"sound"` in buildings.json (default "mill"); a defense's gun is `"sound"` too (default "mg_burst", the battery "battery").
+- **Quiet means something:** a stopped, idle, damaged or unmanned building makes no sound.
+- **Not tied to the day clock:** days can be sped up or skipped, so nothing follows the time of day.
+- **The day's events:** guns that fired, buildings destroyed and landings are played over the next seconds (at most 8), capped
+  (6 bursts, 4 booms, 3 crashes, 2 screeches a day). A new day replaces what was still waiting, so pressing Next day fast never piles sounds up.
+- **Interface:** hammering for a building or a repair, rubble for demolishing, a ratchet and ring for an upgrade, a till for a trade,
+  a telegraph sounder for telegrams, a dull knock when something is refused, a click for a survey.
+- **Menu (Sound row):** Master, Ambience, Effects and Interface sliders, and "Mute when the game is in the background" (on by default);
+  saved in settings.json. Defaults 80 / 70 / 80 / 60%. A menu or telegram halves the ambience.
+- **Replacing a sound:** drop an OGG with the same name into `audio/` (loops loop by themselves). `tests/sound_test.gd` fails if one is missing.
+- To hear the mix without the game: `docs/sound-preview.mp3`, a minute from empty land to a works under siege.
+
+![The Sound row in the menu](docs/sound-menu.png)
+
 ## Art
 
 All pictures are SVG, 64 x 64 units, in `art/`:
@@ -485,5 +511,7 @@ There is no end. Everything grows with "crisis years" since the landing, until t
 
 ## Not built yet
 
-Reputation, transport costs between regions, building upgrades. `GameState.advance_day()`
+- Sound: real recordings could replace the made-up sounds one by one, same names.
+
+Reputation, transport costs between regions, factory upgrades. `GameState.advance_day()`
 has the planned order of steps marked in a comment.

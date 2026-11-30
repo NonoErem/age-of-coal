@@ -1,5 +1,5 @@
 extends RefCounted
-## Display settings: window size and interface size. Saved in user://settings.json and applied at start.
+## Display and sound settings: window size, interface size, night darkness, sound volumes. Saved in user://settings.json and applied at start.
 ## The game draws in real pixels (no automatic stretching): a bigger window gives a bigger map and more room,
 ## and "UI size" scales the text and panels if you want them larger.
 
@@ -13,12 +13,16 @@ const WINDOWS := {
 const WINDOW_ORDER := ["1280x720", "1600x900", "1920x1080", "fullscreen"]
 const SCALES := [1.0, 1.25, 1.5]
 const NIGHTS := [1.0, 0.75, 0.5, 0.25]   # how dark the invasion night may get on screen
+const SOUND_BUSES := ["master", "ambience", "effects", "interface"]
+const SOUND_DEFAULTS := {"master": 0.8, "ambience": 0.7, "effects": 0.8, "interface": 0.6}
 const MIN_WINDOW := Vector2i(1000, 640)
 const DECORATIONS := Vector2i(16, 48)  # room kept for the title bar and window borders
 
 var window: String = "1280x720"
 var ui_scale: float = 1.0
 var night: float = 1.0
+var volumes: Dictionary = SOUND_DEFAULTS.duplicate()   # 0..1 for each bus, in steps of 0.05
+var mute_unfocused: bool = true                         # silence when the game window is not in front
 
 
 static func label(key: String) -> String:
@@ -42,7 +46,18 @@ static func load_from(path: String = PATH) -> RefCounted:
     for allowed in NIGHTS:
         if is_equal_approx(nt, float(allowed)):
             s.night = float(allowed)
+    var vol: Variant = parsed.get("volumes", {})
+    if typeof(vol) == TYPE_DICTIONARY:
+        for bus in SOUND_BUSES:
+            if vol.has(bus):
+                s.volumes[bus] = snap_volume(float(vol[bus]))
+    s.mute_unfocused = bool(parsed.get("mute_unfocused", true))
     return s
+
+
+## Volumes are kept between 0 and 1, in steps of 0.05.
+static func snap_volume(v: float) -> float:
+    return clampf(snappedf(v, 0.05), 0.0, 1.0)
 
 
 ## Returns OK or an Error code.
@@ -53,7 +68,7 @@ func save_to(path: String = PATH) -> int:
     var f: FileAccess = FileAccess.open(path, FileAccess.WRITE)
     if f == null:
         return FileAccess.get_open_error()
-    f.store_string(JSON.stringify({"window": window, "ui_scale": ui_scale, "night": night}))
+    f.store_string(JSON.stringify({"window": window, "ui_scale": ui_scale, "night": night, "volumes": volumes, "mute_unfocused": mute_unfocused}))
     f.close()
     return OK
 
