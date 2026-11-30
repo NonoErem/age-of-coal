@@ -111,13 +111,17 @@ static func toolless(state) -> int:
     return int(your_people(state)["no_tools"])
 
 
-## Every one of your people at work uses up a tool a day (hired workers bring their own).
+## Every one of your people at work wears out a share of a tool a day (balance.tools.per_worker_day; hired workers bring their own).
 static func wear_tools(state) -> int:
     if not tools_needed(state):
         return 0
     state.tool_carry += float(at_work(state)) * tools_per_worker(state)
-    var worn: int = mini(int(floor(state.tool_carry + 0.0001)), state.stock("tools"))
-    state.tool_carry = maxf(0.0, state.tool_carry - float(worn))
+    var due: int = int(floor(state.tool_carry + 0.0001))
+    var worn: int = mini(due, state.stock("tools"))
+    # Only the part of a tool still in use carries to tomorrow. What could not be taken today (tools sold, built with,
+    # or lost since the morning) is not owed: it used to pile up as a debt, taken all at once when tools came back,
+    # and it held your people off work until then.
+    state.tool_carry = clampf(state.tool_carry - float(due), 0.0, 0.9999)
     state.take("tools", worn, "your people")
     state.people_stats["worn"] = int(state.people_stats.get("worn", 0)) + worn
     return worn
@@ -267,7 +271,7 @@ static func to_dict(state) -> Dictionary:
 static func load_dict(state, d: Dictionary) -> void:
     state.people = maxi(0, int(d.get("people", 0)))
     state.ration_carry = float(d.get("ration_carry", 0.0))
-    state.tool_carry = float(d.get("tool_carry", 0.0))
+    state.tool_carry = clampf(float(d.get("tool_carry", 0.0)), 0.0, 0.9999)   # older saves could hold a large unpaid debt
     state.spoil_carry = {}
     for id in d.get("spoil_carry", {}):
         state.spoil_carry[id] = float(d["spoil_carry"][id])

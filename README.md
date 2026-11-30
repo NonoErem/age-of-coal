@@ -157,7 +157,8 @@ To regenerate the screenshots: `xvfb-run -a godot --path . --rendering-driver op
   - Short of goods, the build is refused and the log says what is missing; nothing is spent. Demolishing gives back 30% of what was paid, money or goods.
   - Repairs too: *Repair $X* (half the money price for full damage, in proportion) or *Repair: goods* (half the goods price in proportion, at least one of each, no money).
   - Surveys are paid in money only. `balance.build_materials` false (tests: `DataLoader.relax`) removes the goods prices.
-- **Tools are for the people you shelter**: each of your people at work uses up **1 tool a day** (`balance.tools.per_worker_day`).
+- **Tools are for the people you shelter**: each of your people at work wears out **a tenth of a tool a day** (`balance.tools.per_worker_day` 0.1), so one tool keeps ten of them at work for a day.
+  The part-worn tool carries to the next day; wear that could not be taken (the tools were sold, built with or lost since the morning) is forgiven, never owed.
   With fewer tools than people, only that many of yours work; the rest stand idle. Hired workers bring their own tools.
 - **Wall** (group *Defenses*): $250 or 20 limestone and 1 steel, never dearer, no crew, **no upkeep**, 300 health, cannot be stopped. Click and drag to build a line.
   Creatures do not target walls: they walk round them (never slipping between two walls that touch at a corner).
@@ -169,7 +170,7 @@ To regenerate the screenshots: `xvfb-run -a godot --path . --rendering-driver op
   A line is intact track joined edge to edge to a gate. It is *open* when a warehouse stands next to it (within one tile, diagonals count): the gate's bonus is added to the shipping limit,
   and each further warehouse on the line adds 25 (up to 4). Damaged or missing tiles break the line; repair or relay them. Cut-off track is drawn grey, joined track black.
 - Sam's checks (`tests/rails_test.gd`, 81 checks): both prices, goods never rising, refusals, refunds, both repairs, the 60 a day limit and its decay,
-  lines opening, extending, breaking and healing, one tool a day for your people only, data validation, and saves (version 12).
+  lines opening, extending, breaking and healing, a tenth of a tool a day for your people only, no tool debt, data validation, and saves (version 12).
   `tests/walls_test.gd` (28 checks): wall prices and upkeep, creatures going round, through gaps, breaking in, mending, the stock ledger and the worker counts.
 
 ## The Production tab: stock changes and workers
@@ -180,7 +181,7 @@ To regenerate the screenshots: `xvfb-run -a godot --path . --rendering-driver op
   Hover *Used* or *Traded* for the detail. The day runs from the end of the previous day, so trades you make while paused count for the next one.
   The old table only counted mines and factories: coal burnt by searchlights and coal bought by rules were missing, so its net did not match the stock.
 - **Workers and your people**: *places* are the workers the buildings at work need (stopped or damaged ones do not count).
-  Each place is filled by one of *your people* (sheltered, fed, no wage, 1 tool a day), by a *hired worker* (paid a wage, own tools), or stays *empty* (the building runs in proportion).
+  Each place is filled by one of *your people* (sheltered, fed, no wage, 0.1 tool a day), by a *hired worker* (paid a wage, own tools), or stays *empty* (the building runs in proportion).
   Your people who are not at work are *idle*, either for want of tools or because there is no place for them. The top bar reads `Workers filled/places · Yours housed/room, N idle`.
 - Day order: the standing orders and automation run at dawn, so the manual and automatic trades share one day's allowance.
 
@@ -210,6 +211,22 @@ To regenerate the screenshots: `xvfb-run -a godot --path . --rendering-driver op
 - Sam's checks: `tests/upgrades_test.gd` (28 checks).
 
 ![Upgraded mines](docs/upgrades.png)
+
+## Speed on a large base
+
+Dev's measurements on a 404-building base with 30 creatures (`tools/perf_probe.gd`, software rendering, so absolute times are high):
+
+| | Before | After |
+|---|---|---|
+| Select a tile | 468 ms | 1.5 ms |
+| Place a building | 629 ms | 63 ms |
+| Refresh the whole interface | 473 ms | 36 ms |
+| Staff all crews | 114 ms | 9 ms |
+| One day | 391 ms | 69 ms |
+
+- Finding a building by tile or id scanned the whole list; the map asks for every tile it draws. Now an index (`GameState._index`).
+- The safety of a tile (defense cover) scanned every building, and staffing and upkeep ask it for each building. Now a map of every tile, kept until a building, the day, a stop or the ammunition changes (`Crisis._safety_map`).
+- The Production and Rivals panels are rebuilt only while on screen (their tab badges are still counted); selecting a tile redraws only the panel and the map.
 
 ## Art
 

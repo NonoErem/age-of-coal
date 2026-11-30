@@ -123,7 +123,7 @@ func refresh(running: bool, speed: int) -> void:
     tip.append("Workers: %d of the %d places filled, %d by your people and %d hired.%s" % [int(pt["yours"]) + int(pt["hired"]), int(pt["needed"]), int(pt["yours"]), int(pt["hired"]), (" %d places empty." % short) if short > 0 else ""])
     tip.append("Hired workers are paid a wage and bring their own tools. Before the landing anyone can be hired; after it fewer come every year, and almost none where your defenses do not reach.")
     if state.people > 0 or int(pt["housing"]) > 0:
-        tip.append("Your people: %d living in your shelters (room for %d). They work for food, with no wage, and each one at work uses up 1 tool a day." % [state.people, int(pt["housing"])])
+        tip.append("Your people: %d living in your shelters (room for %d). They work for food, with no wage, and each one at work wears out %s of a tool a day." % [state.people, int(pt["housing"]), str(People.tools_per_worker(state))])
         tip.append("Today: %d at work (%d tools), %d idle for want of tools, %d idle with no place to fill." % [int(pt["yours"]), int(pt["tools_today"]), int(pt["no_tools"]), int(pt["no_job"])])
     else:
         tip.append("Your people: nobody yet. Refugees come to your shelters once the creatures land.")

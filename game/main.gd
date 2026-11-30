@@ -40,6 +40,7 @@ var speed: int = 1
 var acc: float = 0.0
 var tool_id: String = ""
 var pay_mode: String = "money"
+var _stale: Dictionary = {}   # hidden panels to rebuild when their tab opens
 var survey_level: int = 0
 var was_negative: bool = false
 var storage_warned: bool = false
@@ -156,6 +157,8 @@ func _build_ui() -> void:
     # Right: tabs.
     tabs = TabContainer.new()
     tabs.custom_minimum_size = Vector2(510, 0)
+    tabs.tab_changed.connect(_on_tab_changed)
+    _stale = {}
     middle.add_child(tabs)
     market_panel = MarketPanel.new()
     market_panel.name = "Market"
@@ -380,6 +383,7 @@ func _survey_clicked(x: int, y: int) -> void:
 
 
 func map_clicked(x: int, y: int) -> void:
+    var acted: bool = survey_level > 0 or tool_id != ""
     if survey_level > 0:
         _survey_clicked(x, y)
     elif tool_id != "":
@@ -397,12 +401,16 @@ func map_clicked(x: int, y: int) -> void:
         else:
             log_message("Cannot build %s there: %s" % [name_text, Inspector.reason_text(str(r["reason"]))], "warn")
     select_tile(x, y)
+    if acted:
+        refresh_all()   # a build or a survey changes money, stock, workers and the panels
 
 
 func select_tile(x: int, y: int) -> void:
     map_view.selected = Vector2i(x, y)
     inspector.selected = Vector2i(x, y)
-    refresh_all()
+    # Selecting changes nothing but the panel and the map: no need to rebuild the rest.
+    inspector.refresh()
+    map_view.queue_redraw()
 
 
 func locate_tile(x: int, y: int) -> void:
@@ -756,16 +764,34 @@ func _log_market_events() -> void:
 
 # ---------- refreshing ----------
 
+## The Production and Rivals panels rebuild many rows: on a large base that took most of the time of every click.
+## They are rebuilt only while on screen; hidden, they only count their badge, and are rebuilt when their tab opens.
+func _refresh_heavy(panel: Control) -> void:
+    if tabs.get_current_tab_control() == panel:
+        panel.refresh()
+        _stale.erase(panel)
+    else:
+        panel.count_attention()
+        _stale[panel] = true
+
+
+func _on_tab_changed(_i: int) -> void:
+    var panel: Control = tabs.get_current_tab_control()
+    if _stale.has(panel):
+        _stale.erase(panel)
+        panel.refresh()
+
+
 func refresh_all() -> void:
     top_bar.refresh(running, speed)
     market_panel.refresh()
-    production_panel.refresh()
+    _refresh_heavy(production_panel)
     contracts_panel.refresh()
     automation_panel.refresh()
     time_bar.refresh()
     night.refresh()
     night_lights.refresh()
-    companies_panel.refresh()
+    _refresh_heavy(companies_panel)
     news_panel.refresh()
     inspector.refresh()
     build_bar.refresh()

@@ -711,14 +711,42 @@ static func defense_supplied(state, def: Dictionary, b: Dictionary) -> bool:
 
 ## 0 to 1: how safe the tile feels, from the protection of the supplied defenses that reach it.
 static func safety(state, x: int, y: int) -> float:
-    var total: float = 0.0
+    return float(_safety_map(state).get(state.tile_key(x, y), 0.0))
+
+
+## Safety of every tile, worked out once and kept until a building, the day, a stop or the ammunition in stock changes.
+## (Asking every building about every defense made a large base slow: staffing and upkeep ask it for each building.)
+static func _safety_map(state) -> Dictionary:
+    var sig: Array = [state.next_uid, state.buildings.size(), state.day, state.stop_version]
+    for res in _ammo_goods(state):
+        sig.append(state.stock(res))
+    if state.safety_cache_sig == sig:
+        return state.safety_cache
+    var w: int = int(state.data["map"]["width"])
+    var h: int = int(state.data["map"]["height"])
+    var out: Dictionary = {}
     for b in state.buildings:
         var def: Dictionary = state.data["buildings"][b["type"]]
-        if str(def["kind"]) != "defense" or _dist(x, y, int(b["x"]), int(b["y"])) > int(def["range"]):
+        if str(def["kind"]) != "defense" or not defense_supplied(state, def, b):
             continue
-        if defense_supplied(state, def, b):
-            total += float(def.get("protection", 0.5))
-    return minf(1.0, total)
+        var r: int = int(def["range"])
+        var p: float = float(def.get("protection", 0.5))
+        for yy in range(maxi(0, int(b["y"]) - r), mini(h - 1, int(b["y"]) + r) + 1):
+            for xx in range(maxi(0, int(b["x"]) - r), mini(w - 1, int(b["x"]) + r) + 1):
+                var k: String = state.tile_key(xx, yy)
+                out[k] = minf(1.0, float(out.get(k, 0.0)) + p)
+    state.safety_cache = out
+    state.safety_cache_sig = sig
+    return out
+
+
+static func _ammo_goods(state) -> Array:
+    var out: Array = []
+    for id in state.data["buildings"]:
+        for res in state.data["buildings"][id].get("ammo", {}):
+            if not out.has(res):
+                out.append(res)
+    return out
 
 
 ## Share by which hired wages are lowered at this tile (0 before the landing).

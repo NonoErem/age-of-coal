@@ -67,7 +67,7 @@ func _init() -> void:
 
     print("Data")
     check(DataLoader.validate(gd).is_empty(), "the real data is consistent %s" % str(DataLoader.validate(gd)))
-    check(float(gd["balance"]["tools"]["per_worker_day"]) == 1.0, "one tool a day for each of your people at work")
+    check(is_equal_approx(float(gd["balance"]["tools"]["per_worker_day"]), 0.1), "a tenth of a tool a day for each of your people at work")
     for id in gd["buildings"]:
         check(gd["buildings"][id].has("materials"), "%s takes goods as well as cash" % id)
     var bad: Dictionary = real_data()
@@ -225,25 +225,43 @@ func _init() -> void:
     var at_work: int = 0
     for b in gt.buildings:
         at_work += int(b.get("crew_yours", 0))
-    gt.inventory["tools"] = 5
+    gt.inventory["tools"] = 0
+    gt.tool_carry = 0.0
     People.staff(gt)
-    var with_five: int = 0
-    for b in gt.buildings:
-        with_five += int(b.get("crew_yours", 0))
-    check(with_five == 5, "five tools equip five people, no more (%d)" % with_five)
+    gt.inventory["tools"] = 1
+    People.staff(gt)
+    check(People.at_work(gt) == 10, "one tool keeps ten of your people at work (0.1 a day each): %d" % People.at_work(gt))
     gt.inventory["tools"] = 40
     People.staff(gt)
     var t0: int = gt.stock("tools")
-    check(People.tools_today(gt) == at_work, "each of your people at work needs a tool today (%d)" % People.tools_today(gt))
-    People.wear_tools(gt)
-    check(t0 - gt.stock("tools") == at_work, "and uses it up: %d people, %d tools in one day" % [at_work, t0 - gt.stock("tools")])
-    check(int(gt.flows["tools"].get("your people", 0)) == -at_work, "the ledger records them under your people")
-    gt.inventory["tools"] = 3
+    check(People.tools_today(gt) == 2, "11 at work wear out 1.1 tools a day, shown as 2 (%d)" % People.tools_today(gt))
+    var worn_total: int = 0
+    for d in 10:
+        worn_total += People.wear_tools(gt)
+    check(worn_total == 11 and t0 - gt.stock("tools") == 11, "over ten days they use up 11 tools (%d)" % worn_total)
+    check(int(gt.flows["tools"].get("your people", 0)) == -11, "the ledger records them under your people")
+    print("  (tool debt)")
+    gt.inventory["tools"] = 40
+    gt.tool_carry = 0.0
     People.staff(gt)
+    gt.inventory["tools"] = 0      # the tools go in the day (sold, built with, lost in ruins) after the crews were set
     People.wear_tools(gt)
-    check(gt.stock("tools") == 0 and People.at_work(gt) == 3, "three tools: three at work, and none left the next day")
+    check(gt.tool_carry < 1.0, "what could not be taken is not owed (carry %s)" % str(gt.tool_carry))
+    gt.inventory["tools"] = 40
+    var before: int = gt.stock("tools")
     People.staff(gt)
-    check(People.at_work(gt) == 0 and People.toolless(gt) == mini(gt.people, int(People.totals(gt)["needed"])), "then nobody of yours can work (%d idle for tools)" % People.toolless(gt))
+    check(People.at_work(gt) == 11, "so with tools back, everybody can work at once (%d)" % People.at_work(gt))
+    People.wear_tools(gt)
+    check(before - gt.stock("tools") <= 2, "and the next day takes a normal day's wear, not a pile of debt (%d)" % (before - gt.stock("tools")))
+    var old_save: Dictionary = gt.to_dict()
+    old_save["tool_carry"] = 153.0
+    var fixed = GameState.new(real_data(), 1)
+    fixed.load_dict(old_save)
+    check(fixed.tool_carry < 1.0, "a save holding an old debt loads without it")
+    gt.inventory["tools"] = 0
+    gt.tool_carry = 0.0
+    People.staff(gt)
+    check(People.at_work(gt) == 0 and People.toolless(gt) == mini(gt.people, int(People.totals(gt)["needed"])), "with no tools nobody of yours can work (%d idle for tools)" % People.toolless(gt))
     var pre = rich(game(10))
     var o2: Dictionary = put(pre, "coke_oven", 12, 7)
     pre.inventory["tools"] = 0

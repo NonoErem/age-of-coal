@@ -13,7 +13,7 @@
     "max_stations": 4
   },
   "tools": {
-    "per_worker_day": 1.0
+    "per_worker_day": 0.1
   },
   "day_seconds": 60,
   "default_depth": 250,

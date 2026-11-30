@@ -214,13 +214,16 @@ func _init() -> void:
     var stopped: Dictionary = p.building_by_uid(int(p.build("coke_oven", 13, 7)["uid"]))
     p.set_building_stopped(int(stopped["uid"]), true)
     p.people = 15
-    p.inventory["tools"] = 8
+    p.inventory["tools"] = 0
+    People.staff(p)
+    p.tool_carry = 0.2
+    p.inventory["tools"] = 1    # (1 - 0.2 part-used) / 0.1 = 8 of your people
     People.staff(p)
     var t: Dictionary = People.totals(p)
     check(int(t["needed"]) == 11, "places to fill count only buildings at work: battery 5, oven 5, granary 1 (%d)" % int(t["needed"]))
-    check(int(t["yours"]) == 8 and int(t["no_tools"]) == 3 and int(t["no_job"]) == 4, "15 of your people: 8 at work (8 tools), 3 idle for want of tools, 4 with no place (%s)" % str(t))
+    check(int(t["yours"]) == 8 and int(t["no_tools"]) == 3 and int(t["no_job"]) == 4, "15 of your people: 8 at work (0.8 of a tool), 3 idle for want of tools, 4 with no place (%s)" % str(t))
     check(int(t["yours"]) + int(t["hired"]) + int(t["empty"]) == int(t["needed"]), "every place is filled by your people, hired, or empty")
-    check(int(t["tools_today"]) == 8, "and 8 tools go tomorrow")
+    check(int(t["tools_today"]) == 1, "and one tool goes tomorrow")
 
     print("%d checks, %d failed" % [checks, failures])
     quit(1 if failures > 0 else 0)

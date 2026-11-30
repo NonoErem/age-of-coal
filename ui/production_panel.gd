@@ -43,6 +43,22 @@ func _heading(text: String) -> Label:
     return _label(text, 15)
 
 
+const ATTENTION := ["paused_missing_input", "depleted", "paused_storage_full", "damaged", "no_ammo", "no_crew", "no_supplies", "unsafe"]
+
+
+static func _needs_attention(def: Dictionary, b: Dictionary) -> bool:
+    return ATTENTION.has(str(b["status"])) or (str(def["kind"]) == "defense" and int(b.get("health", 0)) < int(def.get("health", 0)))
+
+
+## The tab badge alone, without rebuilding the panel (it is rebuilt only while it is on screen).
+func count_attention() -> void:
+    attention_count = 0
+    var defs: Dictionary = state.data["buildings"]
+    for b in state.buildings:
+        if _needs_attention(defs[b["type"]], b):
+            attention_count += 1
+
+
 func refresh() -> void:
     for c in box.get_children():
         c.queue_free()
@@ -56,7 +72,7 @@ func refresh() -> void:
     for b in state.buildings:
         var def: Dictionary = defs[b["type"]]
         var status: String = str(b["status"])
-        if not ["paused_missing_input", "depleted", "paused_storage_full", "damaged", "no_ammo", "no_crew", "no_supplies", "unsafe"].has(status) and not (str(def["kind"]) == "defense" and int(b.get("health", 0)) < int(def.get("health", 0))):
+        if not _needs_attention(def, b):
             continue
         any = true
         attention_count += 1
@@ -200,7 +216,7 @@ func refresh() -> void:
         ["  filled by hired workers (paid a wage)", str(pt["hired"]), Style.INK],
         ["  empty: those buildings run in proportion", str(pt["empty"]), Style.WARN if int(pt["empty"]) > 0 else Style.INK_SOFT],
         ["Your people (in shelters, room for %d)" % int(pt["housing"]), str(pt["people"]), Style.INK],
-        ["  at work, using 1 tool a day each", str(pt["yours"]), Style.INK],
+        ["  at work, each wearing out %s of a tool a day" % str(People.tools_per_worker(state)), str(pt["yours"]), Style.INK],
         ["  idle: no tools", str(pt["no_tools"]), Style.WARN if int(pt["no_tools"]) > 0 else Style.INK_SOFT],
         ["  idle: no place to fill", str(pt["no_job"]), Style.INK_SOFT],
     ]

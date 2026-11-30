@@ -312,6 +312,7 @@ func _initialize() -> void:
     scene.refresh_all()
     check(s.rivals["tyne"]["status"] == "bankrupt" and scene.tabs.get_tab_title(4) == "Rivals (1!)", "a bankruptcy flags the tab")
     check("Tyne Steel has gone bankrupt" in scene.event_log.text.get_parsed_text(), "the log announces it, with what it does to prices")
+    scene.tabs.current_tab = 4   # the Rivals panel is rebuilt when its tab opens
     check(scene.companies_panel.ordered_ids()[0] == "tyne", "the company in trouble is listed first")
     check("BANKRUPT" in _all_text(scene.companies_panel), "and marked as bankrupt")
     scene.market_panel.select_resource("steel")

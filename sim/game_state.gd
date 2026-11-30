@@ -42,6 +42,10 @@ var last_flows: Dictionary = {}
 var last_flow_start: Dictionary = {}
 var last_flow_end: Dictionary = {}
 var _flow_start: Dictionary = {}
+## Caches for speed (sim/crisis.gd): the safety of each tile, and what it was worked out from.
+var safety_cache: Dictionary = {}
+var safety_cache_sig: Array = []
+var stop_version: int = 0   # goes up whenever a building is stopped or restarted
 var contract_rng := RandomNumberGenerator.new()  # separate stream: contracts never disturb market prices
 var board: Array = []              # offers waiting to be accepted
 var active_contracts: Array = []
@@ -284,10 +288,24 @@ func building_at(x: int, y: int) -> Dictionary:
     var uid: Variant = tile_owner.get(tile_key(x, y))
     if uid == null:
         return {}
-    for b in buildings:
-        if int(b["uid"]) == int(uid):
-            return b
-    return {}
+    return building_by_uid(int(uid))
+
+
+## uid -> building, rebuilt whenever a building is added or removed (or a game is loaded).
+## Looking buildings up by scanning the whole list made the map slow on a large base: it asks for every tile it draws.
+var _uid_index: Dictionary = {}
+var _uid_sig: Array = []
+var _load_count: int = 0
+
+
+func _index() -> Dictionary:
+    var sig: Array = [next_uid, buildings.size(), _load_count]
+    if sig != _uid_sig:
+        _uid_index = {}
+        for b in buildings:
+            _uid_index[int(b["uid"])] = b
+        _uid_sig = sig
+    return _uid_index
 
 
 func count_owned(building_id: String) -> int:
@@ -537,10 +555,7 @@ func repair(uid: int, pay: String = "money") -> Dictionary:
 
 
 func building_by_uid(uid: int) -> Dictionary:
-    for b in buildings:
-        if int(b["uid"]) == uid:
-            return b
-    return {}
+    return _index().get(uid, {})
 
 
 ## What you would get back for demolishing this building.
@@ -583,6 +598,7 @@ func set_building_stopped(uid: int, stopped: bool) -> Dictionary:
     var b: Dictionary = building_by_uid(uid)
     if b.is_empty():
         return {"ok": false, "reason": "unknown_building"}
+    stop_version += 1
     if ["storage", "granary", "track", "wall"].has(str(data["buildings"][b["type"]]["kind"])):
         return {"ok": false, "reason": "cannot_stop"}
     b["stopped"] = stopped
@@ -739,6 +755,7 @@ func load_dict(d: Dictionary) -> bool:
         if not deposits.has(id):
             deposits[id] = {"remaining": int(data["map"]["deposits"][id]["amount"])}
     buildings = []
+    _load_count += 1
     tile_owner = {}
     for src in d["buildings"]:
         var b: Dictionary = {
