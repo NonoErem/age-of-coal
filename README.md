@@ -148,6 +148,118 @@ To regenerate the screenshots: `xvfb-run -a godot --path . --rendering-driver op
   `tests/crisis_probe.gd` now runs a third base, REFUGE (the defended base plus 3 shelters, 2 granaries and 2 searchlights, kept in food and coal):
   60 people come, crews stay full, and the first building falls on day 655 / 708 against 648 / 608 without them. It buys time, not survival.
 
+## Money or goods, tools, walls, railways and shipping (balance.json, buildings.json, map.json, sim/rails.gd)
+
+- **Two ways to pay for every building**, chosen with the two tabs above the build bar:
+  - *Build with money*: the money price (`build_cost`). It rises 10% for each building of the kind you own (not walls or track), the invasion's cheaper labour lowers it, and a mine also pays for its land.
+  - *Build with goods*: the goods price (`materials`) and nothing else, except a mine's land, which is still bought with money. The goods price **never changes**.
+    Kenji set it at about 85% of the money price at base market prices: a coal mine is $1,500 or 9 tools and 6 steel; a steelworks $9,000 or 40 steel, 27 tools, 11 copper ingots, 3 machinery.
+  - Short of goods, the build is refused and the log says what is missing; nothing is spent. Demolishing gives back 30% of what was paid, money or goods.
+  - Repairs too: *Repair $X* (half the money price for full damage, in proportion) or *Repair: goods* (half the goods price in proportion, at least one of each, no money).
+  - Surveys are paid in money only. `balance.build_materials` false (tests: `DataLoader.relax`) removes the goods prices.
+- **Tools are for the people you shelter**: each of your people at work wears out **a tenth of a tool a day** (`balance.tools.per_worker_day` 0.1), so one tool keeps ten of them at work for a day.
+  The part-worn tool carries to the next day; wear that could not be taken (the tools were sold, built with or lost since the morning) is forgiven, never owed.
+  With fewer tools than people, only that many of yours work; the rest stand idle. Hired workers bring their own tools.
+- **Wall** (group *Defenses*): $250 or 20 limestone and 1 steel, never dearer, no crew, **no upkeep**, 300 health, cannot be stopped. Click and drag to build a line.
+  Creatures do not target walls: they walk round them (never slipping between two walls that touch at a corner).
+  When there is no way round, they break into the wall closest to what they are after. A wall mends 10 health a day (`mend_per_day`) on every day nothing hits it, for free; a destroyed wall is gone.
+- **Shipping is limited from day one**: 60 units of each good a day (`balance.shipping.base_cap`). After the landing the allowance halves every 180 days, never below 5.
+  Only railways raise it, and the raise is cut by the same decay.
+- **Railways.** *Track* is a building (group *Rail*): $300 or one rail a tile, no growth in price, 40 health, $0.50 a day, cannot be stopped. Click, or hold the button and drag, to lay a line.
+  Three fixed gates sit on the edge of the map (`railheads` in map.json): west (0, 10) worth +90 a day, north (18, 0) +120, east (39, 12) +200. A gate cannot be built on.
+  A line is intact track joined edge to edge to a gate. It is *open* when a warehouse stands next to it (within one tile, diagonals count): the gate's bonus is added to the shipping limit,
+  and each further warehouse on the line adds 25 (up to 4). Damaged or missing tiles break the line; repair or relay them. Cut-off track is drawn grey, joined track black.
+- Sam's checks (`tests/rails_test.gd`, 81 checks): both prices, goods never rising, refusals, refunds, both repairs, the 60 a day limit and its decay,
+  lines opening, extending, breaking and healing, a tenth of a tool a day for your people only, no tool debt, data validation, and saves (version 12).
+  `tests/walls_test.gd` (28 checks): wall prices and upkeep, creatures going round, through gaps, breaking in, mending, the stock ledger and the worker counts.
+
+## The Production tab: stock changes and workers
+
+- **Stock changes, last day** come from a ledger (`GameState.note`/`take`): every unit that enters or leaves stock is recorded with its cause.
+  *Made* = mines and factories. *Used* = factories, searchlights, guns, your people's tools, food eaten and spoiled, building and repairs with goods, losses in ruins.
+  *Traded* = bought and sold at the market (by hand, standing orders and rules) and delivered on contracts. *Change* = made - used + traded, exactly how the stock moved.
+  Hover *Used* or *Traded* for the detail. The day runs from the end of the previous day, so trades you make while paused count for the next one.
+  The old table only counted mines and factories: coal burnt by searchlights and coal bought by rules were missing, so its net did not match the stock.
+- **Workers and your people**: *places* are the workers the buildings at work need (stopped or damaged ones do not count).
+  Each place is filled by one of *your people* (sheltered, fed, no wage, 0.1 tool a day), by a *hired worker* (paid a wage, own tools), or stays *empty* (the building runs in proportion).
+  Your people who are not at work are *idle*, either for want of tools or because there is no place for them. The top bar reads `Workers filled/places · Yours housed/room, N idle`.
+- Day order: the standing orders and automation run at dawn, so the manual and automatic trades share one day's allowance.
+
+![Railways](docs/rails.png)
+
+![Walls and the goods tab](docs/walls.png)
+
+![The Production tab](docs/ledger.png)
+
+## Upgrading mines (buildings.json "upgrades", GameState.upgrade)
+
+- Every mine and the quarry can be raised twice, from its panel once built: **Shaft → Deep shaft → Mechanised pit** (the quarry: Deep cut → Steam quarry).
+
+  | Level | Output | Workers (coal mine) | Upkeep (coal mine) | Money price | Goods price (coal mine) |
+  |---|---|---|---|---|---|
+  | 1 Shaft | x1 | 4 | $25/day | $1,500 (build) | 9 tools, 6 steel |
+  | 2 Deep shaft | x1.6 | 6 | $35/day | $900 (60% of the mine) | 1 machinery, 4 steel |
+  | 3 Mechanised pit | x2.2 | 6 | $50/day | $1,500 (100%) | 2 machinery, 4 steel |
+
+  The other mines follow the same pattern from their own prices: +2 workers at level 2, upkeep x1.4 then x2.0, and goods built on machinery (1, then 2) plus steel, at about 85% of the money price.
+- Like building, each upgrade can be paid **with money** (cheaper labour during the invasion lowers it) **or with goods** (always the same). Both buttons show in the building's panel.
+- The trade-off: the deposit is the same size, so a mechanised pit empties it **2.2 times faster**, and it needs more workers (more of your people, more tools, or more wages).
+- Not while damaged (repair first) or worked out. Demolishing gives back 30% of everything paid, upgrades included.
+- The panel shows "Level 2 of 3" and what the next level gives; the map marks each level above the first with a thin green bar in the bottom-left corner of the tile.
+- Saves keep each building's level and the goods it took (earlier saves of version 12 load as level 1). A save with a level the data does not have is refused.
+- Any building type can get upgrades by adding an `"upgrades"` list (name, output_mult, crew, upkeep_per_day, build_cost, materials): factories could follow.
+- Sam's checks: `tests/upgrades_test.gd` (28 checks).
+
+![Upgraded mines](docs/upgrades.png)
+
+## Holding out: munitions, storage and leaving shelters (from a player's day-1069 collapse)
+
+A player's save (day 1038, 392 buildings, 740 people) lost every one of its people on day 1069, though it had food and tools. The chain:
+the upgraded mines dug more than the 60-a-day shipping limit let the rules sell, the store filled, the munitions works stopped
+("storage is full"), the guns used up the last shells, every shelter became unprotected at once, and all 740 people left in one day.
+Without them nobody ran the works, and the base never recovered. Four changes:
+
+- **Mines leave the last 10% of the store to the factories** (`balance.storage_reserve`): a store full of ore no longer stops the munitions works or the furnaces.
+- **A defense protects unless it had nothing to fire** at a creature in range (and there is still nothing in stock). Before, guns that fired all of the day's shells ended the day "unsupplied".
+- **People in unprotected shelters leave a tenth a day** (`balance.people.unsafe_leave_share`), with a telegram; newcomers only settle under protection. A shelter that is destroyed or stopped still empties at once.
+- **Munitions warning**: when the stock covers fewer than 5 days of the guns' use (`ammo_warn_days`), the log says how many days are left.
+
+Replaying the save untouched, the defenses now hold; the next trouble is food, about day 1104, after the food order ends.
+
+## Granary levels
+
+| Level | Food kept | Spoils a day | Money | Goods |
+|---|---|---|---|---|
+| Granary | 400 | 1% | $800 (build) | 3 steel, 5 tools |
+| Cold store | 700 | 0.1% | $600 | 3 steel, 2 tools, 4 copper ingots |
+| Sealed silo | 1,000 | 0% | $1,000 | 5 steel, 1 machinery, 4 copper ingots |
+
+Food fills the best granaries first, so it spoils only in the worst ones still needed. Upgrades can set any value of the building (here `food_capacity` and `spoil_per_day`).
+
+## The Production tab: before and after trade
+
+Columns: Made, Used, **Before trade** (made - used: what your works alone add or take), Traded, **After trade** (how the stock really moved), Lasts.
+Below the table, the day's stock change valued at today's prices, before and after trade. Damaged walls are no longer listed under "Needs attention": they mend by themselves.
+Upgrade level bars now sit in the bottom-left corner of the tile, clear of the deposit ring.
+
+![The Production tab with the two totals](docs/production_two_totals.png)
+
+## Speed on a large base
+
+Dev's measurements on a 404-building base with 30 creatures (`tools/perf_probe.gd`, software rendering, so absolute times are high):
+
+| | Before | After |
+|---|---|---|
+| Select a tile | 468 ms | 1.5 ms |
+| Place a building | 629 ms | 63 ms |
+| Refresh the whole interface | 473 ms | 36 ms |
+| Staff all crews | 114 ms | 9 ms |
+| One day | 391 ms | 69 ms |
+
+- Finding a building by tile or id scanned the whole list; the map asks for every tile it draws. Now an index (`GameState._index`).
+- The safety of a tile (defense cover) scanned every building, and staffing and upkeep ask it for each building. Now a map of every tile, kept until a building, the day, a stop or the ammunition changes (`Crisis._safety_map`).
+- The Production and Rivals panels are rebuilt only while on screen (their tab badges are still counted); selecting a tile redraws only the panel and the map.
+
 ## Art
 
 All pictures are SVG, 64 x 64 units, in `art/`:
@@ -351,7 +463,7 @@ There is no end. Everything grows with "crisis years" since the landing, until t
   holds until the collapse phase (about day 750 to 900).
 - **Easier on the eyes.** The interface palette (ui/style.gd) was darkened and warmed: paper from #efe6d2 to #cdc3aa, the map sheet from near white (#faf5e8) to #ddd4bc, the desk from #b8ab8e to #8f8469, ink slightly darker for contrast. Every screen takes its colours from that file.
 - `"enabled": false` in crisis.json gives back the game without the invasion.
-- Order of a day: crews are filled, production, upkeep, standing orders, rules, rivals, market, then the new day: crisis (searchlights burn, defenses fire, creatures move and attack, new ones land), your people (food spoils, they eat, the hungry and homeless leave, newcomers arrive), crews for tomorrow, events, contracts.
+- Order of a day: crews are filled, production, upkeep, rivals, market, then the new day: standing orders and rules (at dawn, against the new day's shipping allowance, which they share with your hand trades), crisis (searchlights burn, defenses fire, creatures move and attack, new ones land), your people (food spoils, they eat, the hungry and homeless leave, newcomers arrive), crews for tomorrow, events, contracts.
 - Saves: version 11 (older saves are refused, as before).
 
 ## Not built yet

@@ -27,7 +27,7 @@ static func run_day(state) -> Dictionary:
     var defs: Dictionary = state.data["buildings"]
     var idle_factor: float = float(state.data["balance"]["idle_upkeep_factor"])
     for b in state.buildings:
-        var def: Dictionary = defs[b["type"]]
+        var def: Dictionary = state.def_of(b)
         var kind: String = str(def["kind"])
         var previous: String = str(b["status"])
         if b.get("stopped", false):
@@ -63,7 +63,7 @@ static func current_upkeep(state) -> int:
     var idle_factor: float = float(state.data["balance"]["idle_upkeep_factor"])
     var total: int = 0
     for b in state.buildings:
-        total += upkeep_of(state.data["buildings"][b["type"]], str(b["status"]), idle_factor, People.upkeep_mult(state, b))
+        total += upkeep_of(state.def_of(b), str(b["status"]), idle_factor, People.upkeep_mult(state, b))
     return total
 
 
@@ -107,13 +107,13 @@ static func _run_extractor(state, b: Dictionary, def: Dictionary, produced: Dict
     var carry: Dictionary = b["carry"]
     var stuck: bool = false
     for res in outputs:
-        if state.free_space() <= 0:
+        if state.free_space_for_mines() <= 0:
             stuck = true  # no room: nothing is dug and nothing piles up
             continue
         # Fractions carry over to the next day, so 5.6 units/day really averages 5.6.
         carry[res] = float(carry.get(res, 0.0)) + float(outputs[res]) * richness * taper * crew
         var possible: int = mini(int(floor(float(carry[res]) + 1e-9)), int(dep["remaining"]))
-        var whole: int = mini(possible, state.free_space())
+        var whole: int = mini(possible, state.free_space_for_mines())
         if whole < possible:
             # What does not fit is lost; only the fraction stays.
             carry[res] = maxf(0.0, float(carry[res]) - float(possible - whole))
@@ -122,6 +122,7 @@ static func _run_extractor(state, b: Dictionary, def: Dictionary, produced: Dict
             carry[res] = maxf(0.0, float(carry[res]) - float(whole))
             dep["remaining"] = int(dep["remaining"]) - whole
             _add(state.inventory, res, whole)
+            state.note(res, "made", whole)
             _add(produced, res, whole)
     if int(dep["remaining"]) <= 0:
         b["status"] = STATUS_DEPLETED
@@ -170,10 +171,12 @@ static func _run_factory(state, b: Dictionary, def: Dictionary, produced: Dictio
         return
     for res in inputs:
         _add(state.inventory, res, -int(inputs[res]) * batches)
+        state.note(res, "factories", -int(inputs[res]) * batches)
         _add(consumed, res, int(inputs[res]) * batches)
     var outputs: Dictionary = def["outputs"]
     for res in outputs:
         _add(state.inventory, res, int(outputs[res]) * batches)
+        state.note(res, "made", int(outputs[res]) * batches)
         _add(produced, res, int(outputs[res]) * batches)
     b["status"] = STATUS_RUNNING
     b["missing"] = []

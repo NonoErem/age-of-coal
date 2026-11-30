@@ -8,6 +8,7 @@ const Style = preload("res://ui/style.gd")
 const ArtLibrary = preload("res://game/art_library.gd")
 const Survey = preload("res://sim/survey.gd")
 const Crisis = preload("res://sim/crisis.gd")
+const Rails = preload("res://sim/rails.gd")
 
 signal tile_clicked(x: int, y: int)
 signal cancel_requested()
@@ -245,6 +246,9 @@ func _gui_input(event: InputEvent) -> void:
         if t != hover:
             hover = t
             queue_redraw()
+            # Dragging with the track tool lays a line of track.
+            if tool_id != "" and ["track", "wall"].has(str(state.data["buildings"][tool_id]["kind"])) and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0 and t.x >= 0 and not minimap_rect().has_point(event.position):
+                tile_clicked.emit(t.x, t.y)
     elif event is InputEventMouseButton:
         _on_mouse_button(event)
 
@@ -353,9 +357,21 @@ func _draw() -> void:
         if screen.has_point(_tile_rect(int(d["x"]), int(d["y"])).get_center()):
             _draw_deposit(id, d)
     _draw_cover()
+    _draw_gates(vis, font)
+    var joined: Dictionary = Rails.connected_map(state)
+    var track_at: Dictionary = {}
+    var walls: Dictionary = Crisis.wall_tiles(state)
+    for b in state.buildings:
+        if Rails.is_track(state, b):
+            track_at[state.tile_key(int(b["x"]), int(b["y"]))] = b
     for b in state.buildings:
         if screen.has_point(_tile_rect(int(b["x"]), int(b["y"])).get_center()):
-            _draw_building(b, font)
+            if Rails.is_track(state, b):
+                _draw_track(b, track_at, joined)
+            elif walls.has(state.tile_key(int(b["x"]), int(b["y"]))):
+                _draw_wall(b, walls)
+            else:
+                _draw_building(b, font)
     for a in state.aliens:
         if screen.has_point(_tile_rect(int(a["x"]), int(a["y"])).get_center()):
             _draw_alien(a)
@@ -472,6 +488,97 @@ func _draw_deposit(id: String, d: Dictionary) -> void:
         draw_string(font, tag.position + Vector2(0, tag.size.y * 0.78), "D%d" % int(d["depth"]), HORIZONTAL_ALIGNMENT_CENTER, tag.size.x, maxi(8, int(tile * 0.24)), Style.PAPER_LIGHT)
 
 
+## A railhead: a gate in the map edge. Green when a line through it is open.
+func _draw_gates(vis: Rect2i, font: Font) -> void:
+    var status: Dictionary = {}
+    for st in Rails.all_status(state):
+        status[str(st["gate"]["id"])] = st
+    for g in Rails.gates(state):
+        var gx: int = int(g["x"])
+        var gy: int = int(g["y"])
+        if not vis.has_point(Vector2i(gx, gy)):
+            continue
+        var r: Rect2 = _tile_rect(gx, gy).grow(-2)
+        var open: bool = bool(status[str(g["id"])]["open"])
+        draw_rect(r, Style.PAPER_DARK)
+        draw_rect(r, Style.GOOD if open else Style.INK_SOFT, false, 3.0)
+        # Two rails and a bar across: the barrier of the gate.
+        var c: Vector2 = r.get_center()
+        draw_line(c + Vector2(-r.size.x * 0.3, -r.size.y * 0.15), c + Vector2(r.size.x * 0.3, -r.size.y * 0.15), Style.INK, 2.0)
+        draw_line(c + Vector2(-r.size.x * 0.3, r.size.y * 0.15), c + Vector2(r.size.x * 0.3, r.size.y * 0.15), Style.INK, 2.0)
+        for i in range(-2, 3):
+            var sx: float = c.x + i * r.size.x * 0.13
+            draw_line(Vector2(sx, c.y - r.size.y * 0.3), Vector2(sx, c.y + r.size.y * 0.3), Style.INK_SOFT, 1.5)
+        if tile >= 20:
+            draw_string(font, Vector2(r.position.x, r.position.y + r.size.y + 11), "+%d" % int(g["bonus"]), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 10, Style.GOOD if open else Style.INK_SOFT)
+
+
+## One tile of track, drawn to meet its neighbours so a line reads as a line. Cut off or damaged track is greyed.
+func _draw_track(b: Dictionary, track_at: Dictionary, joined: Dictionary) -> void:
+    var x: int = int(b["x"])
+    var y: int = int(b["y"])
+    var r: Rect2 = _tile_rect(x, y)
+    var key: String = state.tile_key(x, y)
+    var damaged: bool = Crisis.is_damaged(state, b)
+    var live: bool = joined.has(key)
+    var col: Color = Style.INK if live else (Style.BAD if damaged else Style.INK_SOFT)
+    var bed: Color = Color(Style.PAPER_DARK, 0.9)
+    var c: Vector2 = r.get_center()
+    var dirs: Array = []
+    for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+        var nk: String = state.tile_key(x + d.x, y + d.y)
+        if track_at.has(nk) or not Rails.gate_at(state, x + d.x, y + d.y).is_empty():
+            dirs.append(d)
+    if dirs.is_empty():
+        dirs.append(Vector2i(1, 0))
+    var half: float = tile * 0.5
+    var gap: float = tile * 0.16
+    draw_circle(c, tile * 0.3, bed)
+    for d in dirs:
+        var dv := Vector2(d.x, d.y)
+        var perp := Vector2(-dv.y, dv.x)
+        draw_line(c, c + dv * half, bed, tile * 0.5)
+        # Sleepers across the track, two rails along it.
+        for i in range(1, 4):
+            var p: Vector2 = c + dv * (half * i / 3.0 - half * 0.15)
+            draw_line(p - perp * tile * 0.3, p + perp * tile * 0.3, Style.INK_SOFT, maxf(1.5, tile * 0.07))
+        draw_line(c + perp * gap, c + perp * gap + dv * half, col, maxf(1.5, tile * 0.07))
+        draw_line(c - perp * gap, c - perp * gap + dv * half, col, maxf(1.5, tile * 0.07))
+    draw_circle(c, tile * 0.2, bed)
+    draw_arc(c, tile * 0.2, 0.0, TAU, 16, col, maxf(1.5, tile * 0.06))
+    if damaged:
+        var frac: float = clampf(float(b["health"]) / float(Crisis.max_health(state, b)), 0.0, 1.0)
+        _health_bar(Rect2(r.position + Vector2(2, r.size.y - 7), Vector2(r.size.x - 4, 5)), frac)
+
+
+## A stretch of wall: a thick stone band reaching out to each wall next to it (diagonals too), so a line reads as one wall.
+func _draw_wall(b: Dictionary, walls: Dictionary) -> void:
+    var x: int = int(b["x"])
+    var y: int = int(b["y"])
+    var r: Rect2 = _tile_rect(x, y)
+    var c: Vector2 = r.get_center()
+    var stone := Color("8a8174")
+    var edge: Color = Style.INK
+    var thick: float = tile * 0.42
+    var arms: Array = []
+    for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
+        if walls.has(state.tile_key(x + d.x, y + d.y)):
+            arms.append(Vector2(d.x, d.y))
+    for dv in arms:
+        draw_line(c, c + dv * tile * 0.5, edge, thick + 3.0)
+    for dv in arms:
+        draw_line(c, c + dv * tile * 0.5, stone, thick)
+    var sq := Rect2(c - Vector2(thick, thick) * 0.62, Vector2(thick, thick) * 1.24)
+    draw_rect(sq, stone)
+    draw_rect(sq, edge, false, 1.5)
+    # Mortar lines.
+    draw_line(sq.position + Vector2(0, sq.size.y * 0.5), sq.position + Vector2(sq.size.x, sq.size.y * 0.5), Color(edge, 0.5), 1.0)
+    draw_line(sq.position + Vector2(sq.size.x * 0.5, 0), sq.position + Vector2(sq.size.x * 0.5, sq.size.y * 0.5), Color(edge, 0.5), 1.0)
+    if Crisis.is_damaged(state, b):
+        var frac: float = clampf(float(b["health"]) / float(Crisis.max_health(state, b)), 0.0, 1.0)
+        _health_bar(Rect2(r.position + Vector2(2, r.size.y - 7), Vector2(r.size.x - 4, 5)), frac)
+
+
 func _draw_building(b: Dictionary, font: Font) -> void:
     var def: Dictionary = state.data["buildings"][b["type"]]
     var r: Rect2 = _tile_rect(int(b["x"]), int(b["y"])).grow(-1)
@@ -490,7 +597,14 @@ func _draw_building(b: Dictionary, font: Font) -> void:
     draw_circle(dot, 5.0, Style.INK)
     draw_circle(dot, 3.5, _status_color(str(b["status"])))
     # Short of workers: a little figure in the top left corner.
-    var crew: int = int(def.get("crew", 0))
+    # Upgrade level: one thin bar per level above the first, stacked in the bottom left corner (above any damage bar), clear of the deposit ring on the right.
+    var lvl: int = state.level_of(b)
+    for i in range(1, lvl):
+        var bw: float = maxf(6.0, tile * 0.28)
+        var pr := Rect2(r.position + Vector2(2.0, r.size.y - 10.0 - 4.0 * float(i - 1)), Vector2(bw, 3))
+        draw_rect(pr, Style.GOOD)
+        draw_rect(pr, Style.INK, false, 1.0)
+    var crew: int = int(state.def_of(b).get("crew", 0))
     if crew > 0 and int(b.get("crew_yours", 0)) + int(b.get("crew_hired", crew)) < crew and not bool(b.get("stopped", false)):
         var f: Vector2 = r.position + Vector2(5, 4)
         draw_rect(Rect2(f - Vector2(4, 2), Vector2(8, 13)), Style.WARN)

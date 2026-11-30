@@ -21,6 +21,7 @@ func check(cond: bool, label: String) -> void:
 
 func fresh_data() -> Dictionary:
     var gd: Dictionary = DataLoader.load_game_data()
+    DataLoader.relax(gd)
     var out: Dictionary = gd.duplicate()
     out["events"] = gd["events"].duplicate(true)
     out["events"]["chance_per_day"] = 0.0

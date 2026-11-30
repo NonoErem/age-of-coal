@@ -7,13 +7,16 @@ const Survey = preload("res://sim/survey.gd")
 const Production = preload("res://sim/production.gd")
 const Crisis = preload("res://sim/crisis.gd")
 const People = preload("res://sim/people.gd")
+const Rails = preload("res://sim/rails.gd")
 
 signal stop_toggled(uid: int)
-signal repair_requested(uid: int)
+signal repair_requested(uid: int, pay: String)
+signal upgrade_requested(uid: int, pay: String)
 signal demolish_confirmed(uid: int)
 
 var state
 var tool_id: String = ""
+var pay_mode: String = "money"
 var survey_level: int = 0
 var selected: Vector2i = Vector2i(-1, -1)
 var icon_holder: HBoxContainer
@@ -84,13 +87,32 @@ func refresh() -> void:
     var lines: Array = []
 
     if not b.is_empty():
-        var def: Dictionary = state.data["buildings"][b["type"]]
+        var def: Dictionary = state.def_of(b)
         icon.texture = ArtLibrary.building(str(b["type"]))
-        title_label.text = "%s at (%d, %d)" % [str(def["name"]), x, y]
+        var top: int = state.max_level(str(b["type"]))
+        title_label.text = "%s%s at (%d, %d)" % [str(def["name"]), (" — %s" % str(def["level_name"])) if def.has("level_name") else "", x, y]
+        if top > 1:
+            var lv_line: String = "Level %d of %d." % [state.level_of(b), top]
+            var nx: Dictionary = state.next_level(b)
+            if not nx.is_empty():
+                var base_def: Dictionary = state.data["buildings"][b["type"]]
+                var gains: Array = []
+                if not base_def["outputs"].is_empty():
+                    var outs: Array = []
+                    for r in base_def["outputs"]:
+                        outs.append("%s %s" % [str(snappedf(float(base_def["outputs"][r]) * float(nx.get("output_mult", 1.0)), 0.1)), str(res[r]["name"]).to_lower()])
+                    gains.append("%s a day (times richness)" % ", ".join(outs))
+                if nx.has("food_capacity"):
+                    gains.append("keeps %d food, spoiling %s%% a day" % [int(nx["food_capacity"]), str(snappedf(float(nx.get("spoil_per_day", 0.0)) * 100.0, 0.01))])
+                gains.append("%d worker%s, upkeep %s a day" % [int(nx["crew"]), "" if int(nx["crew"]) == 1 else "s", Style.money0(int(nx["upkeep_per_day"]))])
+                lv_line += " Next: %s: %s.%s" % [str(nx["name"]), ", ".join(gains), " The deposit runs out sooner." if str(def["kind"]) == "extractor" else ""]
+            else:
+                lv_line += " Fully upgraded."
+            lines.append(lv_line)
         var status: String = str(b["status"])
         var res_names: Callable = func(ids: Array) -> String: return Style.names_text(ids, res)
         var damaged: bool = Crisis.is_damaged(state, b)
-        if damaged and not Crisis.holds_post(str(def["kind"])):
+        if damaged and not Crisis.holds_post(str(def["kind"])) and not ["wall", "track"].has(str(def["kind"])):
             lines.append("Damaged: it does nothing until repaired (%d of %d health)." % [int(b["health"]), Crisis.max_health(state, b)])
             detail_label.add_theme_color_override("font_color", Style.BAD)
         if def["kind"] == "defense":
@@ -139,7 +161,23 @@ func refresh() -> void:
                     lines.append("Ready. It lights up when night falls." if Crisis.darkness(state) <= 0.0 else "Dark: nobody to run it.")
             lines.append("Lights defenses within %d tiles, burns %s a night. Darkness now %d%%. Health %d of %d." % [int(def["range"]), Style.items_text(def.get("supplies", {}), res), int(round(Crisis.darkness(state) * 100.0)), int(b["health"]), Crisis.max_health(state, b)])
         elif def["kind"] == "granary":
-            lines.append("Keeps %d food. In store: %d of %d food, spoiling %s%% a day." % [int(def["food_capacity"]), state.food_stored(), state.food_capacity(), str(float(state.data["balance"]["people"]["spoil_per_day"]) * 100.0)])
+            lines.append("Keeps %d food, spoiling %s%% a day here. In all your granaries: %d of %d food, about %s spoiling a day (the best granaries fill first)." % [int(def["food_capacity"]), str(snappedf(float(def.get("spoil_per_day", 0.0)) * 100.0, 0.01)), state.food_stored(), state.food_capacity(), str(snappedf(People.spoil_rate_units(state, state.food_stored()), 0.1))])
+        elif def["kind"] == "wall":
+            if damaged:
+                lines.append("Damaged: %d of %d health. Mends %d a day on days nothing hits it." % [int(b["health"]), Crisis.max_health(state, b), int(def["mend_per_day"])])
+                detail_label.add_theme_color_override("font_color", Style.WARN)
+            else:
+                lines.append("Whole: %d health. Creatures cannot cross it; they go round, or break through when there is no way round." % Crisis.max_health(state, b))
+            lines.append("No crew, no upkeep. Mends itself for free unless destroyed.")
+        elif def["kind"] == "track":
+            var gid: String = Rails.connected_gate(state, x, y)
+            if damaged:
+                lines.append("Damaged track: the line is broken here until it is repaired (%d of %d health)." % [int(b["health"]), Crisis.max_health(state, b)])
+            elif gid == "":
+                lines.append("Not joined to a gate. Lay track edge to edge from a gate on the map edge.")
+                detail_label.add_theme_color_override("font_color", Style.WARN)
+            else:
+                lines.append("Joined to the %s." % str(Rails.gate_at_id(state, gid).get("name", gid)).to_lower())
         elif damaged:
             pass
         elif def["kind"] == "storage":
@@ -178,7 +216,10 @@ func refresh() -> void:
                     lines.append("Nobody to work it. Nothing is dug.")
                     detail_label.add_theme_color_override("font_color", Style.WARN)
                 _:
-                    lines.append("Produces %s a day, times richness" % Style.items_text(def["outputs"], res))
+                    var outs2: Array = []
+                    for r in def["outputs"]:
+                        outs2.append("%s %s" % [str(snappedf(float(def["outputs"][r]), 0.1)), str(res[r]["name"]).to_lower()])
+                    lines.append("Produces %s a day, times richness" % ", ".join(outs2))
         if Crisis.announced(state) and not Crisis.holds_post(str(def["kind"])):
             var cover: int = Crisis.covered_by(state, x, y).size()
             lines.append("Covered by %d defense%s." % [cover, "" if cover == 1 else "s"] if cover > 0 else "Not covered by any defense.")
@@ -192,14 +233,25 @@ func refresh() -> void:
         var head: String = ""
         if crew > 0:
             var have: int = int(b.get("crew_yours", 0)) + int(b.get("crew_hired", 0))
-            head = "Crew %d/%d (%d yours, %d hired)%s. " % [have, crew, int(b.get("crew_yours", 0)), int(b.get("crew_hired", 0)), (", working at %d%%" % int(round(People.crew_ratio(state, b) * 100.0))) if have < crew else ""]
-            if have < crew:
-                detail_label.add_theme_color_override("font_color", Style.WARN)
+            var yours_here: int = int(b.get("crew_yours", 0))
+            var hired_here: int = int(b.get("crew_hired", 0))
+            if not People.working(state, b):
+                head = "Needs %d workers when it runs. " % crew
+            else:
+                head = "Workers %d of %d needed: %d of your people, %d hired." % [have, crew, yours_here, hired_here]
+                if have < crew:
+                    var why_short: String = "no hired workers come here"
+                    if People.toolless(state) > 0:
+                        why_short = "your idle people have no tools, and too few hired workers come"
+                    head += " %d place%s empty (%s), so it runs at %d%%." % [crew - have, "" if crew - have == 1 else "s", why_short, int(round(People.crew_ratio(state, b) * 100.0))]
+                    detail_label.add_theme_color_override("font_color", Style.WARN)
+                head += " "
         var tail: String = ""
         if Crisis.landed(state) and crew > 0:
             var li: Dictionary = Crisis.labour_info(state, x, y)
             tail = " Hired workers: %s%s." % ["plenty (protected)" if float(li["safety"]) >= 0.99 else ("some (partly protected)" if float(li["safety"]) > 0.0 else "few (exposed)"), (", %d%% cheaper" % int(round(float(li["discount"]) * 100.0))) if float(li["discount"]) > 0.005 else ""]
-        lines.append("%sUpkeep %s/day%s.%s" % [head, Style.money(upkeep_now), " (idle rate)" if Production.IDLE_STATUSES.has(status) else "", tail])
+        if int(def["upkeep_per_day"]) > 0 or crew > 0:
+            lines.append("%sUpkeep %s/day%s.%s" % [head, Style.money(upkeep_now), " (idle rate)" if Production.IDLE_STATUSES.has(status) else "", tail])
         _build_actions(b, def)
     elif dep_id != "":
         var info: Dictionary = state.data["map"]["deposits"][dep_id]
@@ -212,6 +264,18 @@ func refresh() -> void:
         bar.visible = true
         bar.max_value = float(info["amount"])
         bar.value = float(remaining)
+    elif not Rails.gate_at(state, x, y).is_empty():
+        var gate: Dictionary = Rails.gate_at(state, x, y)
+        var st: Dictionary = Rails.status_of(state, gate)
+        title_label.text = "%s at (%d, %d)" % [str(gate["name"]), x, y]
+        lines.append("A railhead on the edge of the map. Nothing is built on it: lay track from the tile next to it.")
+        lines.append("Open line worth +%d units a day of each good; each extra warehouse on the line adds %d (up to %d warehouses)." % [int(gate["bonus"]), int(Rails.cfg(state).get("station_bonus", 0)), int(Rails.cfg(state).get("max_stations", 1))])
+        if bool(st["open"]):
+            lines.append("Open: %d tiles, %d warehouse%s on it, +%d a day." % [int(st["tiles"]), int(st["stations"]), "" if int(st["stations"]) == 1 else "s", int(st["bonus"])])
+            detail_label.add_theme_color_override("font_color", Style.GOOD)
+        else:
+            lines.append("Closed: %d tiles laid, no warehouse beside the line." % int(st["tiles"]))
+            detail_label.add_theme_color_override("font_color", Style.WARN)
     else:
         title_label.text = "Free ground at (%d, %d)" % [x, y]
         lines.append("Room for a factory.")
@@ -228,8 +292,14 @@ func refresh() -> void:
         var def2: Dictionary = state.data["buildings"][tool_id]
         var why: String = state.check_placement(tool_id, x, y)
         if why == "":
-            var cost: int = state.build_cost(tool_id, dep_id, x, y)
-            lines.append("Click to place %s for %s%s" % [str(def2["name"]), Style.money(cost), "" if cost <= state.money_cents else " (not enough cash)"])
+            if pay_mode == "goods":
+                var need: Dictionary = state.build_materials(tool_id)
+                var short: Dictionary = state.missing_of(need)
+                var land: int = state.land_cost(dep_id)
+                lines.append("Click to place %s for %s%s%s" % [str(def2["name"]), Style.items_text(need, res), (" and %s of land" % Style.money(land)) if land > 0 else "", (" (short of %s)" % Style.items_text(short, res)) if not short.is_empty() else ""])
+            else:
+                var cost: int = state.build_cost(tool_id, dep_id, x, y)
+                lines.append("Click to place %s for %s%s" % [str(def2["name"]), Style.money(cost), "" if cost <= state.money_cents else " (not enough cash)"])
         else:
             lines.append("%s cannot go here: %s" % [str(def2["name"]), reason_text(why)])
     if survey_level > 0:
@@ -258,15 +328,46 @@ func _build_actions(b: Dictionary, def: Dictionary) -> void:
     var uid: int = int(b["uid"])
     if confirming_uid != uid:
         confirming_uid = -1
+    var nxt: Dictionary = state.next_level(b)
+    if not nxt.is_empty():
+        var uc: int = state.upgrade_cost(b)
+        var blocked: String = ""
+        if Crisis.is_damaged(state, b):
+            blocked = "Repair it first."
+        elif str(b["status"]) == "depleted":
+            blocked = "The deposit is worked out."
+        var ub := Button.new()
+        ub.text = "%s: %s" % [str(nxt["name"]), Style.money0(uc)]
+        ub.tooltip_text = blocked if blocked != "" else "Upgrade to %s with money. More output, more workers, more upkeep; the deposit runs out sooner." % str(nxt["name"])
+        ub.disabled = blocked != "" or uc > state.money_cents
+        ub.pressed.connect(func() -> void: upgrade_requested.emit(uid, "money"))
+        actions.add_child(ub)
+        var um: Dictionary = state.upgrade_materials(b)
+        if state.uses_materials() and not um.is_empty():
+            var gub := Button.new()
+            gub.text = "%s: %s" % [str(nxt["name"]), Style.items_text(um, state.data["resources"])]
+            gub.tooltip_text = blocked if blocked != "" else "Upgrade to %s with goods only. The goods price never changes." % str(nxt["name"])
+            gub.disabled = blocked != "" or not state.missing_of(um).is_empty()
+            gub.pressed.connect(func() -> void: upgrade_requested.emit(uid, "goods"))
+            actions.add_child(gub)
     var fix: int = state.repair_cost(uid)
     if fix > 0:
+        var rate: int = int(round(float(state.data["crisis"].get("damage", {}).get("repair_rate", 0.5)) * 100.0))
         var rb := Button.new()
         rb.text = "Repair %s" % Style.money0(fix)
-        rb.tooltip_text = "Bring it back to full health. Costs %d%% of its build price for full damage, less for a little." % int(round(float(state.data["crisis"].get("damage", {}).get("repair_rate", 0.5)) * 100.0))
+        rb.tooltip_text = "Bring it back to full health with money: %d%% of its money price for full damage, less for a little." % rate
         rb.disabled = fix > state.money_cents
-        rb.pressed.connect(func() -> void: repair_requested.emit(uid))
+        rb.pressed.connect(func() -> void: repair_requested.emit(uid, "money"))
         actions.add_child(rb)
-    if def["kind"] != "storage":
+        var fm: Dictionary = Crisis.repair_materials(state, b)
+        if not fm.is_empty():
+            var gb := Button.new()
+            gb.text = "Repair: %s" % Style.items_text(fm, state.data["resources"])
+            gb.tooltip_text = "Bring it back to full health with goods only: %d%% of its goods price for full damage, less for a little, at least one of each." % rate
+            gb.disabled = not state.missing_of(fm).is_empty()
+            gb.pressed.connect(func() -> void: repair_requested.emit(uid, "goods"))
+            actions.add_child(gb)
+    if not ["storage", "granary", "track", "wall"].has(str(def["kind"])):
         var stopped: bool = bool(b.get("stopped", false))
         var stop_button := Button.new()
         stop_button.text = "Restart" if stopped else "Stop"
@@ -336,6 +437,8 @@ static func reason_text(reason: String) -> String:
         "out_of_bounds": return "outside the map."
         "not_available_yet": return "not available yet."
         "storage_full": return "there is no room in storage."
+        "railhead_tile": return "that is a gate: the line has to start next to it."
+        "missing_materials": return "you are short of goods."
         "storage_in_use": return "your stock would no longer fit without it."
         "insufficient_funds": return "not enough cash."
         "alien_here": return "a creature is standing there."

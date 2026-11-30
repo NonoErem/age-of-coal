@@ -21,6 +21,7 @@ func check(cond: bool, label: String) -> void:
 
 func fresh_data(neutral_trend: bool = true) -> Dictionary:
     var gd: Dictionary = DataLoader.load_game_data()
+    DataLoader.relax(gd)
     var out: Dictionary = gd.duplicate()
     out["balance"] = gd["balance"].duplicate(true)
     out["map"] = gd["map"].duplicate(true)
@@ -87,10 +88,10 @@ func _init() -> void:
     var money0: int = gs.money_cents
     var land: int = int(gd["map"]["deposits"][coal_norm]["land_cost"])
     var r: Dictionary = gs.build("coal_mine", p.x, p.y)
-    check(r["ok"] and money0 - gs.money_cents == 150000 + land, "mine costs building plus land")
+    check(r["ok"] and money0 - gs.money_cents == int(gd["buildings"]["coal_mine"]["build_cost"]) + land, "mine costs building plus land")
     check(gs.build("coal_mine", p.x, p.y)["reason"] == "tile_occupied", "occupied tile is refused")
     var p2: Vector2i = pos(gd, coal_poor)
-    var expected: int = 165000 + int(gd["map"]["deposits"][coal_poor]["land_cost"])
+    var expected: int = int(round(float(gd["buildings"]["coal_mine"]["build_cost"]) * 1.1)) + int(gd["map"]["deposits"][coal_poor]["land_cost"])
     check(gs.build_cost("coal_mine", coal_poor) == expected, "second mine of a type costs 10%% more (%d)" % expected)
     gs.money_cents = 1000
     check(gs.build("coke_oven", free.x, free.y)["reason"] == "insufficient_funds", "cannot build without the money")

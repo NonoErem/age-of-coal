@@ -5,6 +5,8 @@ extends SceneTree
 var failures: int = 0
 
 
+const Style = preload("res://ui/style.gd")
+const DataLoader = preload("res://sim/data_loader.gd")
 const SaveManager = preload("res://game/save_manager.gd")
 const MarketEvents = preload("res://sim/market_events.gd")
 const TEST_DIR := "user://test_saves_ui"
@@ -47,6 +49,7 @@ func _initialize() -> void:
     await process_frame
     await process_frame
     var s = scene.state
+    DataLoader.relax(s.data)   # this test is about the screens, not about building materials or the shipping limit
     s.data["events"]["chance_per_day"] = 0.0  # keep prices steady while the test counts exact money
     s.data["companies"]["take_contracts"] = false  # rivals snapping the waiting offer would make the contract steps random
     check(scene.tabs.get_tab_count() == 6, "screen builds with Market, Production, Contracts, Orders, Rivals and News tabs")
@@ -61,11 +64,12 @@ func _initialize() -> void:
     scene.build_bar.buttons["coal_mine"].button_pressed = true
     check(scene.tool_id == "coal_mine" and scene.map_view.tool_id == "coal_mine", "choosing a building starts build mode")
     scene.select_tile(cx, cy)
-    check("Click to place Coal mine for $2,000.00" in scene.inspector.detail_label.text, "inspector shows the price on a legal tile")
+    var mine_price: int = s.build_cost("coal_mine", "coal_2", cx, cy)
+    check(("Click to place Coal mine for %s" % Style.money(mine_price)) in scene.inspector.detail_label.text, "inspector shows the price on a legal tile")
     scene.select_tile(0, 0)
     check("needs a deposit" in scene.inspector.detail_label.text, "inspector explains an illegal tile")
     scene.map_clicked(cx, cy)
-    check(s.buildings.size() == 1 and s.money_cents == 800000, "clicking a legal tile builds and charges")
+    check(s.buildings.size() == 1 and s.money_cents == 1000000 - mine_price, "clicking a legal tile builds and charges")
     check("Built Coal mine" in scene.event_log.text.get_parsed_text(), "the log records it")
     scene.map_clicked(0, 0)
     check(s.buildings.size() == 1 and "Cannot build" in scene.event_log.text.get_parsed_text(), "a bad click builds nothing and says why")
@@ -150,7 +154,7 @@ func _initialize() -> void:
     scene.set_tool("warehouse")
     scene.map_clicked(12, 7)
     scene.clear_tool()
-    check(s.capacity() == 750 and scene.top_bar.storage_label.text.ends_with("/750") and money_pre - s.money_cents == 80000, "a warehouse placed from the build bar adds 500 units")
+    check(s.capacity() == 750 and scene.top_bar.storage_label.text.ends_with("/750") and money_pre - s.money_cents == int(s.data["buildings"]["warehouse"]["build_cost"]), "a warehouse placed from the build bar adds 500 units")
     scene.market_panel.select_resource("steel")
     scene.market_panel.qty_box.value = 10000
     check(scene.market_panel.buy_button.disabled and "No room" in scene.market_panel.buy_preview.text, "the market warns when a purchase would not fit")
@@ -158,10 +162,15 @@ func _initialize() -> void:
 
     scene.select_tile(cx, cy)
     var mine_uid: int = scene.inspector.selected_uid()
-    check(mine_uid >= 0 and scene.inspector.actions.get_child_count() == 2, "a selected mine shows Stop and Demolish")
+    var labels: Array = scene.inspector.actions.get_children().map(func(c): return str(c.text))
+    check(mine_uid >= 0 and labels.size() == 3 and labels[0].begins_with("Deep shaft: $") and labels.has("Stop") and labels.has("Demolish"), "a selected mine shows Upgrade, Stop and Demolish %s" % str(labels))
+    var up_money: int = s.money_cents
+    scene.inspector.actions.get_child(0).pressed.emit()
+    check(s.level_of(s.building_by_uid(mine_uid)) == 2 and up_money - s.money_cents == 90000 and "upgraded to Deep shaft" in scene.event_log.text.get_parsed_text(), "pressing it upgrades the mine and logs it")
+    check("Coal mine — Deep shaft" in scene.inspector.title_label.text and "Level 2 of 3" in scene.inspector.detail_label.text, "the inspector shows the new level")
     scene.inspector.on_stop_pressed()
     check(s.building_by_uid(mine_uid)["status"] == "stopped" and "stopped" in scene.event_log.text.get_parsed_text(), "Stop stops it and says so in the log")
-    check("Stopped by you" in scene.inspector.detail_label.text and scene.inspector.actions.get_child(0).text == "Restart", "the inspector offers Restart")
+    check("Stopped by you" in scene.inspector.detail_label.text and scene.inspector.actions.get_children().any(func(c): return str(c.text) == "Restart"), "the inspector offers Restart")
     scene.toggle_selected_building()
     check(not s.building_by_uid(mine_uid)["stopped"] and "restarted" in scene.event_log.text.get_parsed_text(), "the P key restarts it")
 
@@ -303,6 +312,7 @@ func _initialize() -> void:
     scene.refresh_all()
     check(s.rivals["tyne"]["status"] == "bankrupt" and scene.tabs.get_tab_title(4) == "Rivals (1!)", "a bankruptcy flags the tab")
     check("Tyne Steel has gone bankrupt" in scene.event_log.text.get_parsed_text(), "the log announces it, with what it does to prices")
+    scene.tabs.current_tab = 4   # the Rivals panel is rebuilt when its tab opens
     check(scene.companies_panel.ordered_ids()[0] == "tyne", "the company in trouble is listed first")
     check("BANKRUPT" in _all_text(scene.companies_panel), "and marked as bankrupt")
     scene.market_panel.select_resource("steel")

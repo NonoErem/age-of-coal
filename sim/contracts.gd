@@ -126,7 +126,7 @@ static func max_deliverable(state, res: String, days: int) -> int:
 static func production_rate(state, res: String) -> float:
     var rate: float = 0.0
     for b in state.buildings:
-        var def: Dictionary = state.data["buildings"][b["type"]]
+        var def: Dictionary = state.def_of(b)
         if not def["outputs"].has(res) or b["status"] == "depleted" or b["status"] == "stopped":
             continue
         var per_day: float = float(def["outputs"][res])
@@ -174,7 +174,7 @@ static func deliver(state, contract_id: int, qty: int) -> Dictionary:
     if state.stock(res) < qty:
         return {"ok": false, "reason": "insufficient_stock"}
     var paid: int = qty * int(c["unit_price"])
-    state.inventory[res] = state.stock(res) - qty
+    state.take(res, qty, "contracts")
     state.money_cents += paid
     c["delivered"] = int(c["delivered"]) + qty
     state.contract_stats["earned_cents"] = int(state.contract_stats["earned_cents"]) + paid

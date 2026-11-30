@@ -9,6 +9,7 @@ const GameState = preload("res://sim/game_state.gd")
 
 func _init() -> void:
     var gd: Dictionary = DataLoader.load_game_data()
+    DataLoader.relax(gd)
     gd = gd.duplicate()
     gd["events"] = gd["events"].duplicate(true)
     gd["events"]["chance_per_day"] = 0.0

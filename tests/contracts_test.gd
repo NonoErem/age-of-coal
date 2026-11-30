@@ -21,6 +21,7 @@ func check(cond: bool, label: String) -> void:
 
 func fresh_data(neutral_trend: bool = true) -> Dictionary:
     var gd: Dictionary = DataLoader.load_game_data()
+    DataLoader.relax(gd)
     var out: Dictionary = gd.duplicate()
     out["balance"] = gd["balance"].duplicate(true)
     out["contracts"] = gd["contracts"].duplicate(true)

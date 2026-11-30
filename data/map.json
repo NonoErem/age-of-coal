@@ -2,6 +2,11 @@
   "width": 40,
   "height": 24,
   "start_view": [12, 7],
+  "railheads": [
+    {"id": "west_gate",  "name": "West gate",  "x": 0,  "y": 10, "bonus": 90},
+    {"id": "north_gate", "name": "North gate", "x": 18, "y": 0,  "bonus": 120},
+    {"id": "east_gate",  "name": "East gate",  "x": 39, "y": 12, "bonus": 200}
+  ],
   "survey": {"radius": 3, "levels": {"1": {"name": "Shallow survey", "cost": 120000}, "2": {"name": "Deep survey", "cost": 350000}}},
   "deposits": [
     {"id": "coal_1", "resource": "coal", "x": 3, "y": 3, "richness": 0.6, "amount": 9000, "land_cost": 20000},

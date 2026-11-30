@@ -207,9 +207,10 @@ func refresh() -> void:
     if Crisis.announced(state):
         var cpct: int = int(round((float(m.crisis_mult[id2]) - 1.0) * 100.0))
         var cl: String = "Invasion: price %+d%%, spread %d%% and fee %d%% (normally %d%% and %d%%)" % [cpct, int(round(m.spread() * 100.0)), int(round(m.fee() * 100.0)), int(round(float(state.data["balance"]["spread"]) * 100.0)), int(round(float(state.data["balance"]["fee"]) * 100.0))]
-        if m.trade_cap >= 0:
-            cl += ". Shipping: %d units a day, %d left today" % [m.trade_cap, m.trade_room(id2)]
         lines.append(cl + ".")
+    if m.trade_cap >= 0:
+        var bonus: int = state.shipping_bonus()
+        lines.append("Shipping: %d units of each good a day, %d left today. %s" % [m.trade_cap, m.trade_room(id2), ("Railways add %d." % bonus) if bonus > 0 else "Only an open railway line raises it."])
     detail_event.visible = not lines.is_empty()
     detail_event.text = "\n".join(lines)
     big_chart.set_data(state.history.get(id2, []), m.base_price(id2))

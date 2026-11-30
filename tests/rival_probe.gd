@@ -8,6 +8,7 @@ const GameState = preload("res://sim/game_state.gd")
 
 func _init() -> void:
     var gd: Dictionary = DataLoader.load_game_data()
+    DataLoader.relax(gd)
     var days: int = 1500
     var seeds: Array = [1, 2, 3, 4, 5, 6]
     var ids: Array = gd["companies"]["list"].keys()

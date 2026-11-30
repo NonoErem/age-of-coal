@@ -2,6 +2,7 @@ extends SceneTree
 ## Headless tests for storage, stopping buildings and demolishing them.
 ##   godot --headless --path . -s tests/storage_test.gd
 
+const People = preload("res://sim/people.gd")
 const DataLoader = preload("res://sim/data_loader.gd")
 const GameState = preload("res://sim/game_state.gd")
 const Production = preload("res://sim/production.gd")
@@ -22,11 +23,13 @@ func check(cond: bool, label: String) -> void:
 
 func data_with(base_storage: int = 250) -> Dictionary:
     var gd: Dictionary = DataLoader.load_game_data()
+    DataLoader.relax(gd)
     var out: Dictionary = gd.duplicate()
     out["balance"] = gd["balance"].duplicate(true)
     out["balance"]["trend_volatility"] = 0.0
     out["balance"]["trend_reversion"] = 0.0
     out["balance"]["base_storage"] = base_storage
+    out["balance"]["storage_reserve"] = 0.0   # the mines' reserve has its own checks at the end
     out["events"] = gd["events"].duplicate(true)
     out["events"]["chance_per_day"] = 0.0
     out["map"] = gd["map"].duplicate(true)
@@ -76,7 +79,7 @@ func _init() -> void:
     var w1: Dictionary = gs.build("warehouse", free_tile(gd).x, free_tile(gd).y)
     check(w1["ok"] and gs.capacity() == 750, "a warehouse adds 500 units")
     var w2_cost: int = gs.build_cost("warehouse")
-    check(w2_cost == 88000, "the next one costs 10%% more ($880, got %d)" % w2_cost)
+    check(w2_cost == int(round(float(gd["buildings"]["warehouse"]["build_cost"]) * 1.1)), "the next one costs 10%% more (got %d)" % w2_cost)
     var coal: Vector2i = coal_tile(gd)
     check(gs.build("warehouse", coal.x, coal.y)["reason"] == "deposit_tile_reserved", "warehouses go on free ground, not on deposits")
     gs.build("warehouse", free_tile(gd, 1).x, free_tile(gd, 1).y)
@@ -171,14 +174,16 @@ func _init() -> void:
     var start_money: int = gs.money_cents
     var r1: Dictionary = gs.build("coal_mine", dm.x, dm.y)
     var uid: int = int(r1["uid"])
-    check(gs.demolish_refund(uid) == 60000, "the refund is 30%% of what was paid, land included ($600 of $2,000)")
+    var paid: int = int(gd["buildings"]["coal_mine"]["build_cost"]) + int(gd["map"]["deposits"]["coal_2"]["land_cost"])
+    var back: int = int(round(float(paid) * 0.3))
+    check(gs.demolish_refund(uid) == back and paid == int(r1["cost"]), "the refund is 30%% of what was paid, land included (%d of %d)" % [back, paid])
     var d1: Dictionary = gs.demolish(uid)
-    check(d1["ok"] and d1["refund"] == 60000 and gs.buildings.is_empty() and start_money - gs.money_cents == 140000, "demolishing removes it and refunds 30%% (net cost $1,400)")
-    check(gs.check_placement("coal_mine", dm.x, dm.y) == "" and gs.build_cost("coal_mine", "coal_2") == 200000, "the tile is free again and the price is back to normal")
+    check(d1["ok"] and d1["refund"] == back and gs.buildings.is_empty() and start_money - gs.money_cents == paid - back, "demolishing removes it and refunds 30%% (net cost %d)" % (paid - back))
+    check(gs.check_placement("coal_mine", dm.x, dm.y) == "" and gs.build_cost("coal_mine", "coal_2") == paid, "the tile is free again and the price is back to normal")
     for _i in 3:
         var rr: Dictionary = gs.build("coal_mine", dm.x, dm.y)
         gs.demolish(int(rr["uid"]))
-    check(start_money - gs.money_cents == 4 * 140000, "building and demolishing in a loop only loses money (Sam)")
+    check(start_money - gs.money_cents == 4 * (paid - back), "building and demolishing in a loop only loses money (Sam)")
     check(gs.demolish(9999)["reason"] == "unknown_building", "an unknown building is refused")
 
     gd = data_with(100000)
@@ -223,5 +228,48 @@ func _init() -> void:
     check(gs.stock("coal") == gs2.stock("coal") and gs.money_cents == gs2.money_cents, "the loaded game goes on identically")
 
     print("")
+    print("Mines leave a reserve for the factories")
+    gd = data_with(1000)
+    gd["balance"]["storage_reserve"] = 0.1
+    gs = rich(gd)
+    gs.inventory = {"coal": 880}
+    var cm: Vector2i = coal_tile(gd)
+    var mine_b: Dictionary = gs.building_by_uid(int(gs.build("coal_mine", cm.x, cm.y)["uid"]))
+    check(gs.storage_reserve() == 100 and gs.free_space_for_mines() == 20, "of 1,000 units, mines may fill only 900: 20 more today")
+    for d in 4:
+        gs.advance_day()
+    check(gs.stock("coal") == 900 and mine_b["status"] == "paused_storage_full", "the mine stops at 900 (%d)" % gs.stock("coal"))
+    gs.inventory["steel"] = 0
+    gs.inventory["coal"] = 890
+    gs.inventory["iron_ore"] = 0
+    gs.money_cents = 100000000
+    var mw: Dictionary = gs.building_by_uid(int(gs.build("munitions_works", free_tile(gd, 3).x, free_tile(gd, 3).y)["uid"]))
+    gs.set_building_stopped(int(mine_b["uid"]), true)
+    gs.inventory["steel"] = 10
+    gs.advance_day()
+    check(mw["status"] == "running" and gs.stock("munitions") > 0, "with the store at 900, the munitions works still has room for its shells (%d made)" % gs.stock("munitions"))
+
+    print("Granary levels")
+    gd = data_with()
+    gd["balance"]["people"]["base_food_storage"] = 0
+    gs = rich(gd)
+    gs.money_cents = 100000000
+    var gr: Dictionary = gs.building_by_uid(int(gs.build("granary", free_tile(gd, 4).x, free_tile(gd, 4).y)["uid"]))
+    check(gs.food_capacity() == 400 and is_equal_approx(gs.def_of(gr)["spoil_per_day"], 0.01), "a granary: 400 food, 1% spoils a day")
+    gs.upgrade(int(gr["uid"]))
+    check(str(gs.def_of(gr)["level_name"]) == "Cold store" and gs.food_capacity() == 700 and is_equal_approx(gs.def_of(gr)["spoil_per_day"], 0.001), "a cold store: 700 food, 0.1% a day")
+    var silo: Dictionary = gs.building_by_uid(int(gs.build("granary", free_tile(gd, 5).x, free_tile(gd, 5).y)["uid"]))
+    gs.upgrade(int(silo["uid"]))
+    gs.upgrade(int(silo["uid"]))
+    check(gs.food_capacity() == 1700 and is_equal_approx(gs.def_of(silo)["spoil_per_day"], 0.0), "a sealed silo: 1,000 food, nothing spoils (1,700 in all)")
+    check(is_zero_approx(People.spoil_rate_units(gs, 1000)), "the first 1,000 food go to the silo and keep")
+    check(is_equal_approx(People.spoil_rate_units(gs, 1700), 0.7), "the 700 more go to the cold store: 0.7 a day")
+    gs.inventory["food"] = 1700
+    gs.spoil_carry = {}
+    var lost: int = 0
+    for d in 10:
+        lost += People.spoil(gs)
+    check(lost == 6, "over ten days, 6 food spoil out of 1,700: a little under 0.7 a day, as the spoiled food is gone (%d)" % lost)
+
     print("%d checks, %d failed" % [checks, failures])
     quit(1 if failures > 0 else 0)

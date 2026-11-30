@@ -11,6 +11,11 @@ func _find(state, resource: String, richness: float) -> Vector2i:
     return Vector2i(-1, -1)
 
 
+func _stock_up(s) -> void:
+    for k in ["rails", "steel", "tools", "machinery", "copper_ingot"]:
+        s.inventory[k] = maxi(s.stock(k), 400)
+
+
 func run(scene: Control, name: String) -> void:
     var s = scene.state
     match name:
@@ -25,6 +30,7 @@ func run(scene: Control, name: String) -> void:
             scene.map_view.hover = p2
             scene.select_tile(p2.x, p2.y)
         "storage":
+            _stock_up(s)
             s.money_cents = 6000000
             var sc: Vector2i = _find(s, "coal", 1.0)
             var si: Vector2i = _find(s, "iron_ore", 1.0)
@@ -108,7 +114,93 @@ func run(scene: Control, name: String) -> void:
                 Crisis.apply_market(s)
             scene.refresh_all()
             scene.night.color = Crisis.night_tint(s)
+        "upgrades":
+            s.data["events"]["chance_per_day"] = 0.0
+            _stock_up(s)
+            s.money_cents = 90000000
+            var picks: Array = []
+            for dep in ["coal_2", "coal_1", "iron_1", "limestone_1"]:
+                var info: Dictionary = s.data["map"]["deposits"][dep]
+                var kind: String = {"coal": "coal_mine", "iron_ore": "iron_mine", "limestone": "limestone_quarry"}[str(info["resource"])]
+                var r: Dictionary = s.build(kind, int(info["x"]), int(info["y"]))
+                if r["ok"]:
+                    picks.append(int(r["uid"]))
+            s.build("warehouse", 6, 5)
+            s.upgrade(picks[0])
+            s.upgrade(picks[0], "goods")
+            s.upgrade(picks[1])
+            s.upgrade(picks[2], "goods")
+            for d in 4:
+                s.advance_day()
+            var sel: Dictionary = s.building_by_uid(picks[1])
+            scene.build_bar.set_pay("goods")
+            scene.select_tile(int(sel["x"]), int(sel["y"]))
+            scene.refresh_all()
+        "walls", "ledger":
+            s.data["events"]["chance_per_day"] = 0.0
+            s.data["crisis"]["aliens"]["spawn_base"] = 0.0
+            s.data["crisis"]["aliens"]["spawn_growth_per_day"] = 0.0
+            s.data["balance"]["base_storage"] = 4000
+            _stock_up(s)
+            s.inventory["limestone"] = 700
+            s.money_cents = 90000000
+            s.day = 380
+            for spot in [["coke_oven", 20, 11], ["blast_furnace", 21, 11], ["warehouse", 20, 12], ["mg_nest", 21, 12], ["searchlight", 19, 12], ["shelter", 22, 12], ["granary", 22, 11]]:
+                s.build(spot[0], spot[1], spot[2])
+            s.build("coal_mine", 22, 13)
+            scene.build_bar.set_pay("goods")
+            scene.set_tool("wall")
+            for x in range(18, 25):
+                scene.map_clicked(x, 9)
+                if x != 21:
+                    scene.map_clicked(x, 15)
+            for y in range(10, 15):
+                scene.map_clicked(18, y)
+                scene.map_clicked(24, y)
+            s.add_rule("coal", "keep", 120)
+            s.add_rule("iron_ore", "keep", 60)
+            s.add_rule("limestone", "keep", 60)
+            s.add_rule("food", "keep", 60)
+            for d in 30:
+                s.inventory["munitions"] = maxi(s.stock("munitions"), 40)
+                if d == 18:
+                    s.aliens = [{"id": 1, "type": "strider", "x": 28, "y": 11, "hp": 120, "max_hp": 120, "attack": 14, "speed": 1, "age": 0, "wander_x": 30, "wander_y": 11}]
+                s.advance_day()
+            scene.telegram.close()
+            scene.set_tool("wall")
+            scene.map_view.hover = Vector2i(25, 12)
+            scene.select_tile(24, 11)
+            if name == "ledger":
+                scene.clear_tool()
+                scene.tabs.current_tab = 1
+            scene.refresh_all()
+            scene.night.color = Crisis.night_tint(s)
+        "rails":
+            s.data["events"]["chance_per_day"] = 0.0
+            _stock_up(s)
+            s.money_cents = 90000000
+            for x in range(1, 8):
+                scene.set_tool("track")
+                scene.map_clicked(x, 10)
+            for pt in [Vector2i(7, 9), Vector2i(7, 8), Vector2i(7, 7), Vector2i(8, 7)]:
+                scene.map_clicked(pt.x, pt.y)
+            scene.set_tool("warehouse")
+            scene.map_clicked(5, 11)
+            scene.map_clicked(8, 8)
+            scene.set_tool("coke_oven")
+            scene.map_clicked(10, 8)
+            scene.set_tool("track")
+            for x in range(20, 39):
+                scene.map_clicked(x, 11)
+            scene.map_clicked(38, 12)
+            scene.clear_tool()
+            for d in 3:
+                s.advance_day()
+            scene.market_panel.select_resource("coal")
+            scene.select_tile(0, 10)
+            scene.refresh_all()
         "refuge", "night_lights":
+            _stock_up(s)
             s.data["events"]["chance_per_day"] = 0.0
             s.money_cents = 90000000
             for spot in [["coke_oven", 9, 7], ["blast_furnace", 11, 7], ["steelworks", 13, 8], ["warehouse", 10, 9], ["munitions_works", 12, 10], ["mg_nest", 8, 5], ["mg_nest", 14, 6], ["field_battery", 11, 5], ["shelter", 12, 6], ["shelter", 10, 8], ["granary", 8, 9], ["searchlight", 9, 5], ["coke_oven", 28, 16], ["mg_nest", 7, 8]]:
@@ -125,6 +217,7 @@ func run(scene: Control, name: String) -> void:
                 s.inventory["coal"] = maxi(s.stock("coal"), 60)
                 s.inventory["food"] = maxi(s.stock("food"), mini(s.food_capacity(), 150))
                 s.money_cents = maxi(s.money_cents, 5000000)
+                _stock_up(s)
                 for b in s.buildings:
                     if Crisis.is_damaged(s, b):
                         s.repair(int(b["uid"]))

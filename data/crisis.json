@@ -76,7 +76,7 @@
   },
 
   "damage": {
-    "health": {"extractor": 100, "factory": 120, "storage": 90, "defense": 150, "shelter": 110, "granary": 90, "light": 120},
+    "health": {"extractor": 100, "factory": 120, "storage": 90, "defense": 150, "shelter": 110, "granary": 90, "light": 120, "track": 40},
     "repair_rate": 0.5
   },
 

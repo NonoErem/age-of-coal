@@ -23,6 +23,7 @@ func check(cond: bool, label: String) -> void:
 ## chance: probability of a new event each day. Trend noise is off so only events move prices.
 func data_with(chance: float, max_concurrent: int = 3) -> Dictionary:
     var gd: Dictionary = DataLoader.load_game_data()
+    DataLoader.relax(gd)
     var out: Dictionary = gd.duplicate()
     out["balance"] = gd["balance"].duplicate(true)
     out["balance"]["trend_volatility"] = 0.0

@@ -2,7 +2,18 @@
   "start_money_cents": 1000000,
   "start_inventory": {
     "coal": 50,
-    "iron_ore": 20
+    "iron_ore": 20,
+    "steel": 8,
+    "tools": 14
+  },
+  "build_materials": true,
+  "shipping": {
+    "base_cap": 60,
+    "station_bonus": 25,
+    "max_stations": 4
+  },
+  "tools": {
+    "per_worker_day": 0.1
   },
   "day_seconds": 60,
   "default_depth": 250,
@@ -35,11 +46,14 @@
     "hunger_leave": 0.25,
     "arrivals_share": 0.15,
     "arrivals_min": 2,
-    "base_food_storage": 0
+    "base_food_storage": 0,
+    "unsafe_leave_share": 0.1,
+    "ammo_warn_days": 5
   },
   "rules": {
     "max_rules": 12,
     "max_level": 5000,
     "max_per_day": 500
-  }
+  },
+  "storage_reserve": 0.1
 }

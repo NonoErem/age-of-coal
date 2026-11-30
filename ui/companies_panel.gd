@@ -202,6 +202,16 @@ func _card(id: String) -> PanelContainer:
     return p
 
 
+## The tab badge alone, without rebuilding the panel (it is rebuilt only while it is on screen).
+func count_attention() -> void:
+    attention_count = 0
+    if not Companies.enabled(state):
+        return
+    for id in state.rivals:
+        if str(state.rivals[id]["status"]) != "healthy" and not bool(state.rivals[id]["owned"]):
+            attention_count += 1
+
+
 func refresh() -> void:
     for c in box.get_children():
         c.queue_free()

@@ -39,6 +39,8 @@ var running: bool = false
 var speed: int = 1
 var acc: float = 0.0
 var tool_id: String = ""
+var pay_mode: String = "money"
+var _stale: Dictionary = {}   # hidden panels to rebuild when their tab opens
 var survey_level: int = 0
 var was_negative: bool = false
 var storage_warned: bool = false
@@ -85,7 +87,7 @@ func _ready() -> void:
 
 
 func _welcome() -> void:
-    event_log.add("Welcome. You have %s, 50 coal and 20 iron ore. Pick a mine at the bottom left, then click a deposit on the map. The Contracts tab has a first job waiting. You can keep %d units: sell stock or build warehouses. Esc opens the menu to save or load." % [Style.money0(state.money_cents), state.capacity()], "info", state.day)
+    event_log.add("Welcome. You have %s, 50 coal, 20 iron ore, 8 steel and 14 tools. Every building can be paid with money or with goods (the two tabs above the build bar). Pick a mine at the bottom left, then click a deposit on the map. Shipping is limited to 60 units of each good a day: only railways raise it. The Contracts tab has a first job waiting. You can keep %d units: sell stock or build warehouses. Select a mine to upgrade it. Esc opens the menu to save or load." % [Style.money0(state.money_cents), state.capacity()], "info", state.day)
 
 
 # ---------- building the screen ----------
@@ -142,16 +144,21 @@ func _build_ui() -> void:
     inspector.stop_toggled.connect(toggle_building_stopped)
     inspector.demolish_confirmed.connect(demolish_building)
     inspector.repair_requested.connect(repair_building)
+    inspector.upgrade_requested.connect(upgrade_building)
     left.add_child(inspector)
     build_bar = BuildBar.new()
     build_bar.setup(state)
     build_bar.tool_selected.connect(set_tool)
     build_bar.survey_selected.connect(set_survey)
+    build_bar.pay_changed.connect(set_pay)
+    left.add_child(build_bar.pay_tabs)
     left.add_child(build_bar)
 
     # Right: tabs.
     tabs = TabContainer.new()
     tabs.custom_minimum_size = Vector2(510, 0)
+    tabs.tab_changed.connect(_on_tab_changed)
+    _stale = {}
     middle.add_child(tabs)
     market_panel = MarketPanel.new()
     market_panel.name = "Market"
@@ -296,6 +303,7 @@ func _replace_state(new_state) -> void:
         remove_child(c)
         c.queue_free()
     tool_id = ""
+    pay_mode = "money"
     survey_level = 0
     running = false
     acc = 0.0
@@ -309,6 +317,15 @@ func _replace_state(new_state) -> void:
 
 func log_message(text: String, kind: String = "info") -> void:
     event_log.add(text, kind, state.day)
+
+
+## "money" or "goods": how the next building is paid for (the two tabs above the build bar).
+func set_pay(mode: String) -> void:
+    pay_mode = mode
+    inspector.pay_mode = mode
+    if survey_level > 0 and mode == "goods":
+        clear_tool()
+    inspector.refresh()
 
 
 func set_tool(id: String) -> void:
@@ -366,24 +383,34 @@ func _survey_clicked(x: int, y: int) -> void:
 
 
 func map_clicked(x: int, y: int) -> void:
+    var acted: bool = survey_level > 0 or tool_id != ""
     if survey_level > 0:
         _survey_clicked(x, y)
     elif tool_id != "":
-        var r: Dictionary = state.build(tool_id, x, y)
+        var r: Dictionary = state.build(tool_id, x, y, pay_mode)
         var name_text: String = str(state.data["buildings"][tool_id]["name"])
         if r["ok"]:
-            log_message("Built %s at (%d, %d) for %s." % [name_text, x, y, Style.money(int(r["cost"]))], "good")
+            var price: String = Style.money(int(r["cost"]))
+            if pay_mode == "goods":
+                price = Style.items_text(r["materials"], state.data["resources"]) + ((" and %s of land" % Style.money(int(r["cost"]))) if int(r["cost"]) > 0 else "")
+            log_message("Built %s at (%d, %d) for %s." % [name_text, x, y, price], "good")
+        elif r["reason"] == "missing_materials":
+            log_message("Cannot build %s: short of %s." % [name_text, Style.items_text(r["missing"], state.data["resources"])], "warn")
         elif r["reason"] == "insufficient_funds":
             log_message("Cannot build %s: it costs %s." % [name_text, Style.money(int(r["cost"]))], "warn")
         else:
             log_message("Cannot build %s there: %s" % [name_text, Inspector.reason_text(str(r["reason"]))], "warn")
     select_tile(x, y)
+    if acted:
+        refresh_all()   # a build or a survey changes money, stock, workers and the panels
 
 
 func select_tile(x: int, y: int) -> void:
     map_view.selected = Vector2i(x, y)
     inspector.selected = Vector2i(x, y)
-    refresh_all()
+    # Selecting changes nothing but the panel and the map: no need to rebuild the rest.
+    inspector.refresh()
+    map_view.queue_redraw()
 
 
 func locate_tile(x: int, y: int) -> void:
@@ -425,14 +452,33 @@ func demolish_building(uid: int) -> void:
     refresh_all()
 
 
-func repair_building(uid: int) -> void:
+func upgrade_building(uid: int, pay: String = "money") -> void:
     var b: Dictionary = state.building_by_uid(uid)
     if b.is_empty():
         return
     var name_text: String = str(state.data["buildings"][b["type"]]["name"])
-    var r: Dictionary = state.repair(uid)
+    var r: Dictionary = state.upgrade(uid, pay)
     if r["ok"]:
-        log_message("Repaired %s at (%d, %d) for %s." % [name_text, int(b["x"]), int(b["y"]), Style.money(int(r["cost"]))], "good")
+        log_message("%s at (%d, %d) upgraded to %s for %s." % [name_text, int(b["x"]), int(b["y"]), str(r["name"]), Style.items_text(r["materials"], state.data["resources"]) if pay == "goods" else Style.money(int(r["cost"]))], "good")
+    elif str(r["reason"]) == "missing_materials":
+        log_message("Cannot upgrade %s: short of %s." % [name_text, Style.items_text(r["missing"], state.data["resources"])], "warn")
+    elif str(r["reason"]) == "insufficient_funds":
+        log_message("Cannot upgrade %s: it costs %s." % [name_text, Style.money(int(r["cost"]))], "warn")
+    else:
+        log_message("Cannot upgrade %s: %s" % [name_text, str(r["reason"]).replace("_", " ")], "warn")
+    refresh_all()
+
+
+func repair_building(uid: int, pay: String = "money") -> void:
+    var b: Dictionary = state.building_by_uid(uid)
+    if b.is_empty():
+        return
+    var name_text: String = str(state.data["buildings"][b["type"]]["name"])
+    var r: Dictionary = state.repair(uid, pay)
+    if r["ok"]:
+        log_message("Repaired %s at (%d, %d) for %s." % [name_text, int(b["x"]), int(b["y"]), Style.items_text(r["materials"], state.data["resources"]) if pay == "goods" else Style.money(int(r["cost"]))], "good")
+    elif str(r["reason"]) == "missing_materials":
+        log_message("Cannot repair %s: short of %s." % [name_text, Style.items_text(r["missing"], state.data["resources"])], "warn")
     else:
         log_message("Cannot repair %s: %s" % [name_text, Crisis.reason_text(str(r["reason"]))], "warn")
     refresh_all()
@@ -611,7 +657,14 @@ func _log_people() -> void:
             "hungry":
                 log_message("Your people are going hungry! %d left today. Buy food, and build granaries to keep it." % int(n["left"]), "bad")
             "homeless":
-                log_message("%d of your people had nowhere safe to sleep and left. A shelter was lost, or no supplied defense reaches it any more." % int(n["left"]), "warn")
+                log_message("%d of your people lost their shelter and left." % int(n["left"]), "warn")
+            "unsafe":
+                _telegram("THE GUNS ARE SILENT", "No supplied defense protects some of your shelters any more: %d people live in them. Every day a tenth of them will leave, and no one new will come, until a defense with ammunition covers them again.\n\nBuy or make munitions, or build a defense next to them." % int(n["scared"]))
+                log_message("%d of your people are in shelters no supplied defense protects: a tenth of them leave each day (%d today). Bring munitions or build a defense." % [int(n["scared"]), int(n["left"])], "bad")
+            "safe_again":
+                log_message("Your shelters are protected again. Nobody else is leaving.", "good")
+            "ammo_low":
+                log_message("Munitions are running low: %d left, %d fired today, about %d day%s. When they run out the defenses fall silent and your shelters are no longer protected." % [int(n["stock"]), int(n["used"]), int(n["days"]), "" if int(n["days"]) == 1 else "s"], "bad")
 
 
 func _log_crisis() -> void:
@@ -718,16 +771,34 @@ func _log_market_events() -> void:
 
 # ---------- refreshing ----------
 
+## The Production and Rivals panels rebuild many rows: on a large base that took most of the time of every click.
+## They are rebuilt only while on screen; hidden, they only count their badge, and are rebuilt when their tab opens.
+func _refresh_heavy(panel: Control) -> void:
+    if tabs.get_current_tab_control() == panel:
+        panel.refresh()
+        _stale.erase(panel)
+    else:
+        panel.count_attention()
+        _stale[panel] = true
+
+
+func _on_tab_changed(_i: int) -> void:
+    var panel: Control = tabs.get_current_tab_control()
+    if _stale.has(panel):
+        _stale.erase(panel)
+        panel.refresh()
+
+
 func refresh_all() -> void:
     top_bar.refresh(running, speed)
     market_panel.refresh()
-    production_panel.refresh()
+    _refresh_heavy(production_panel)
     contracts_panel.refresh()
     automation_panel.refresh()
     time_bar.refresh()
     night.refresh()
     night_lights.refresh()
-    companies_panel.refresh()
+    _refresh_heavy(companies_panel)
     news_panel.refresh()
     inspector.refresh()
     build_bar.refresh()

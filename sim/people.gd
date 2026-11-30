@@ -35,6 +35,8 @@ static func hire_share(state, x: int, y: int) -> float:
 ## Fills every crew for today. Called at the start of a day, and whenever buildings change, so the interface is right.
 static func staff(state) -> void:
     var free: int = state.people
+    # Your people cannot work without a tool each; hired workers bring their own.
+    var tools_left: int = maxi(0, int(floor((float(state.stock("tools")) - state.tool_carry) / tools_per_worker(state) + 0.0001))) if tools_needed(state) else (1 << 30)
     var defs: Dictionary = state.data["buildings"]
     var order: Array = []
     for b in state.buildings:
@@ -44,14 +46,15 @@ static func staff(state) -> void:
         if not PRIORITY_KINDS.has(str(defs[b["type"]]["kind"])):
             order.append(b)
     for b in order:
-        var def: Dictionary = defs[b["type"]]
+        var def: Dictionary = state.def_of(b)
         var crew: int = crew_of(def)
         var yours: int = 0
         # Your people do not waste their days at a works you stopped or one waiting for repair.
         var working: bool = not bool(b.get("stopped", false)) and not (Crisis.is_damaged(state, b) and not Crisis.holds_post(str(def["kind"])))
         if working:
-            yours = mini(crew, free)
+            yours = mini(mini(crew, free), tools_left)
             free -= yours
+            tools_left -= yours
         var hired: int = int(round(float(crew - yours) * hire_share(state, int(b["x"]), int(b["y"]))))
         b["crew_yours"] = yours
         b["crew_hired"] = hired
@@ -64,9 +67,69 @@ static func staff(state) -> void:
                 b["status"] = "housing" if shelter_open(state, b) else "unsafe"
 
 
+## Tools each of your people at work uses up in a day (balance.tools.per_worker_day; 0 in a relaxed test game).
+static func tools_per_worker(state) -> float:
+    return float(state.data["balance"].get("tools", {}).get("per_worker_day", 0.0))
+
+
+## Does your own people's work take tools?
+static func tools_needed(state) -> bool:
+    return tools_per_worker(state) > 0.0
+
+
+## Tools your people at work will use up today.
+static func tools_today(state) -> int:
+    if not tools_needed(state):
+        return 0
+    return int(ceil(float(at_work(state)) * tools_per_worker(state) - 0.0001))
+
+
+static func at_work(state) -> int:
+    var n: int = 0
+    for b in state.buildings:
+        n += int(b.get("crew_yours", 0))
+    return n
+
+
+## How your people stand today: {people, at_work, no_tools, no_job}.
+## no_tools: there was a job for them but no tool; no_job: every place they could fill is taken (or there are none).
+static func your_people(state) -> Dictionary:
+    var open_jobs: int = 0
+    for b in state.buildings:
+        var def: Dictionary = state.def_of(b)
+        if bool(b.get("stopped", false)) or (Crisis.is_damaged(state, b) and not Crisis.holds_post(str(def["kind"]))):
+            continue
+        open_jobs += crew_of(def)
+    var work: int = at_work(state)
+    var could: int = mini(state.people, open_jobs)
+    var no_tools: int = maxi(0, could - work)
+    return {"people": state.people, "at_work": work, "no_tools": no_tools, "no_job": maxi(0, state.people - work - no_tools)}
+
+
+## Your people who stand idle for want of a tool.
+static func toolless(state) -> int:
+    return int(your_people(state)["no_tools"])
+
+
+## Every one of your people at work wears out a share of a tool a day (balance.tools.per_worker_day; hired workers bring their own).
+static func wear_tools(state) -> int:
+    if not tools_needed(state):
+        return 0
+    state.tool_carry += float(at_work(state)) * tools_per_worker(state)
+    var due: int = int(floor(state.tool_carry + 0.0001))
+    var worn: int = mini(due, state.stock("tools"))
+    # Only the part of a tool still in use carries to tomorrow. What could not be taken today (tools sold, built with,
+    # or lost since the morning) is not owed: it used to pile up as a debt, taken all at once when tools came back,
+    # and it held your people off work until then.
+    state.tool_carry = clampf(state.tool_carry - float(due), 0.0, 0.9999)
+    state.take("tools", worn, "your people")
+    state.people_stats["worn"] = int(state.people_stats.get("worn", 0)) + worn
+    return worn
+
+
 ## 0 to 1: how much of its crew a building has today.
 static func crew_ratio(state, b: Dictionary) -> float:
-    var crew: int = crew_of(state.data["buildings"][b["type"]])
+    var crew: int = crew_of(state.def_of(b))
     if crew <= 0:
         return 1.0
     return clampf(float(int(b.get("crew_yours", 0)) + int(b.get("crew_hired", crew))) / float(crew), 0.0, 1.0)
@@ -74,7 +137,7 @@ static func crew_ratio(state, b: Dictionary) -> float:
 
 ## What a building's listed upkeep is multiplied by today: maintenance always, wages only for the hired workers there.
 static func upkeep_mult(state, b: Dictionary) -> float:
-    var def: Dictionary = state.data["buildings"][b["type"]]
+    var def: Dictionary = state.def_of(b)
     var w: float = float(cfg(state).get("wage_share", 0.8))
     var crew: int = crew_of(def)
     var hired_share: float = 1.0
@@ -84,26 +147,50 @@ static func upkeep_mult(state, b: Dictionary) -> float:
     return (1.0 - w) + w * hired_share * (1.0 - wage_cut)
 
 
-## Totals for the interface.
+## Is this building at work today? (Not stopped by you, and not waiting for repair. Defenses keep working while damaged.)
+static func working(state, b: Dictionary) -> bool:
+    var def: Dictionary = state.data["buildings"][b["type"]]
+    return not bool(b.get("stopped", false)) and not (Crisis.is_damaged(state, b) and not Crisis.holds_post(str(def["kind"])))
+
+
+## Totals for the interface, counting only buildings at work today.
+## places: workers they need. yours / hired: places filled by your people / by hired workers. empty: places nobody fills.
+## people: your people (housed in shelters). at_work = yours. no_tools / no_job: your people idle, and why.
 static func totals(state) -> Dictionary:
     var yours: int = 0
     var hired: int = 0
     var needed: int = 0
     for b in state.buildings:
-        needed += crew_of(state.data["buildings"][b["type"]])
+        if not working(state, b):
+            continue
+        needed += crew_of(state.def_of(b))
         yours += int(b.get("crew_yours", 0))
         hired += int(b.get("crew_hired", 0))
-    return {"people": state.people, "housing": housing(state), "yours": yours, "hired": hired, "needed": needed, "idle": state.people - yours}
+    var yp: Dictionary = your_people(state)
+    return {"people": state.people, "housing": housing(state), "yours": yours, "hired": hired, "needed": needed, "empty": maxi(0, needed - yours - hired),
+        "idle": state.people - yours, "no_tools": int(yp["no_tools"]), "no_job": int(yp["no_job"]), "tools_today": tools_today(state)}
 
 
 # ---------- housing and food ----------
 
 ## Places in shelters where refugees will stay: shelters you have not stopped, on ground a supplied defense protects.
+## Places in shelters a supplied defense protects: where newcomers settle and where people stay.
 static func housing(state) -> int:
     var total: int = 0
     for b in state.buildings:
         var def: Dictionary = state.data["buildings"][b["type"]]
         if str(def["kind"]) == "shelter" and shelter_open(state, b):
+            total += int(def.get("housing", 0))
+    return total
+
+
+## Places under a roof, protected or not (shelters not stopped). People without one leave at once;
+## people in an unprotected shelter leave a share at a time (balance.people.unsafe_leave_share).
+static func roofs(state) -> int:
+    var total: int = 0
+    for b in state.buildings:
+        var def: Dictionary = state.data["buildings"][b["type"]]
+        if str(def["kind"]) == "shelter" and not bool(b.get("stopped", false)):
             total += int(def.get("housing", 0))
     return total
 
@@ -126,23 +213,46 @@ static func food_days(state) -> int:
 
 
 ## Granary goods spoil a little every day (fractions carry over, so small stocks spoil too).
+## Food spoils at the rate of the granary it is kept in. It goes to the best granaries first (the lowest spoilage),
+## so a Sealed silo keeps its share with no loss at all. Any beyond the granaries spoils at balance.people.spoil_per_day.
 static func spoil(state) -> int:
-    var rate: float = float(cfg(state).get("spoil_per_day", 0.0))
     var lost: int = 0
     for id in state.data["resources"]:
         if str(state.data["resources"][id].get("store", "")) != "granary" or state.stock(id) <= 0:
             continue
-        var acc: float = float(state.spoil_carry.get(id, 0.0)) + float(state.stock(id)) * rate
-        var whole: int = mini(int(floor(acc)), state.stock(id))
+        var acc: float = float(state.spoil_carry.get(id, 0.0)) + spoil_rate_units(state, state.stock(id))
+        var whole: int = mini(int(floor(acc + 1e-9)), state.stock(id))
         state.spoil_carry[id] = acc - float(whole)
-        state.inventory[id] = state.stock(id) - whole
+        state.take(id, whole, "spoiled")
         lost += whole
     return lost
+
+
+## Units of `stored` food expected to spoil in a day, granary by granary.
+static func spoil_rate_units(state, stored: int) -> float:
+    var stores: Array = []   # [rate, capacity]
+    for b in state.buildings:
+        var def: Dictionary = state.def_of(b)
+        if str(def["kind"]) == "granary":
+            stores.append([float(def.get("spoil_per_day", cfg(state).get("spoil_per_day", 0.0))), int(def.get("food_capacity", 0))])
+    stores.sort_custom(func(a, b2): return float(a[0]) < float(b2[0]))
+    var left: int = stored
+    var units: float = 0.0
+    for st in stores:
+        var n: int = mini(left, int(st[1]))
+        units += float(n) * float(st[0])
+        left -= n
+        if left <= 0:
+            break
+    if left > 0:
+        units += float(left) * float(cfg(state).get("spoil_per_day", 0.0))
+    return units
 
 
 ## The end of the day for your people: food spoils, they eat, the hungry and the homeless leave, newcomers arrive.
 static func run_day(state) -> void:
     var c: Dictionary = cfg(state)
+    wear_tools(state)
     var spoiled: int = spoil(state)
     state.people_stats["spoiled"] = int(state.people_stats.get("spoiled", 0)) + spoiled
     # Eating.
@@ -150,7 +260,7 @@ static func run_day(state) -> void:
         state.ration_carry += daily_ration(state)
         var need: int = int(floor(state.ration_carry))
         var eaten: int = mini(need, state.stock("food"))
-        state.inventory["food"] = state.stock("food") - eaten
+        state.take("food", eaten, "eaten")
         state.ration_carry -= float(eaten)
         if eaten < need:
             # Nobody lets debt pile up: what was not eaten is gone, and some people leave.
@@ -164,13 +274,29 @@ static func run_day(state) -> void:
             state.people_flags["hungry"] = true
         else:
             state.people_flags["hungry"] = false
-    # Room: if shelters were lost or left unprotected, the people who no longer have a place go.
+    # Room. People whose shelter was destroyed (or stopped) have no roof and go at once.
     var room: int = housing(state)
-    if state.people > room:
-        var gone: int = state.people - room
-        state.people = room
+    var roof: int = roofs(state)
+    if state.people > roof:
+        var gone: int = state.people - roof
+        state.people = roof
         state.people_stats["left"] = int(state.people_stats.get("left", 0)) + gone
         state.people_news.append({"kind": "homeless", "left": gone})
+    # People in shelters no supplied defense protects any more (the guns ran out of ammunition, or were lost)
+    # leave a share a day, not all at once: there is time to bring munitions or build a defense.
+    if state.people > room:
+        var scared: int = state.people - room
+        var leave2: int = mini(scared, int(ceil(float(scared) * float(c.get("unsafe_leave_share", 0.1)))))
+        state.people -= leave2
+        state.people_stats["left"] = int(state.people_stats.get("left", 0)) + leave2
+        if not bool(state.people_flags.get("unsafe", false)):
+            state.people_news.append({"kind": "unsafe", "left": leave2, "scared": scared})
+        state.people_flags["unsafe"] = true
+    elif bool(state.people_flags.get("unsafe", false)):
+        state.people_flags["unsafe"] = false
+        if state.people > 0:
+            state.people_news.append({"kind": "safe_again", "count": state.people})
+    _warn_ammo(state)
     # Newcomers: only once the creatures have landed, and only while there is food to share.
     if Crisis.landed(state) and room > state.people and state.stock("food") > 0:
         var free: int = room - state.people
@@ -187,14 +313,39 @@ static func run_day(state) -> void:
         state.people_flags["full"] = false
 
 
+## Munitions running low while the guns fire: say how many days are left, once, before the shelters lose their protection.
+static func _warn_ammo(state) -> void:
+    var used: int = 0
+    var ammo_goods: Array = []
+    for id in state.data["buildings"]:
+        for res in state.data["buildings"][id].get("ammo", {}):
+            if not ammo_goods.has(res):
+                ammo_goods.append(res)
+    for res in ammo_goods:
+        used -= int(state.flows.get(res, {}).get("ammunition", 0))
+    if used <= 0:
+        return
+    var stock: int = 0
+    for res in ammo_goods:
+        stock += state.stock(res)
+    var days: int = int(floor(float(stock) / float(used)))
+    if days < int(cfg(state).get("ammo_warn_days", 5)):
+        if not bool(state.people_flags.get("ammo_low", false)):
+            state.people_flags["ammo_low"] = true
+            state.people_news.append({"kind": "ammo_low", "days": days, "used": used, "stock": stock})
+    elif days >= 2 * int(cfg(state).get("ammo_warn_days", 5)):
+        state.people_flags["ammo_low"] = false
+
+
 static func to_dict(state) -> Dictionary:
-    return {"people": state.people, "ration_carry": state.ration_carry, "spoil_carry": state.spoil_carry.duplicate(),
+    return {"people": state.people, "tool_carry": state.tool_carry, "ration_carry": state.ration_carry, "spoil_carry": state.spoil_carry.duplicate(),
         "stats": state.people_stats.duplicate(), "flags": state.people_flags.duplicate()}
 
 
 static func load_dict(state, d: Dictionary) -> void:
     state.people = maxi(0, int(d.get("people", 0)))
     state.ration_carry = float(d.get("ration_carry", 0.0))
+    state.tool_carry = clampf(float(d.get("tool_carry", 0.0)), 0.0, 0.9999)   # older saves could hold a large unpaid debt
     state.spoil_carry = {}
     for id in d.get("spoil_carry", {}):
         state.spoil_carry[id] = float(d["spoil_carry"][id])
@@ -209,6 +360,7 @@ static func load_dict(state, d: Dictionary) -> void:
 static func reset(state) -> void:
     state.people = 0
     state.ration_carry = 0.0
+    state.tool_carry = 0.0
     state.spoil_carry = {}
-    state.people_stats = {"arrived": 0, "left": 0, "spoiled": 0}
+    state.people_stats = {"arrived": 0, "left": 0, "spoiled": 0, "worn": 0}
     state.people_flags = {}

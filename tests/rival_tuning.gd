@@ -12,6 +12,7 @@ func run(label: String, over: Dictionary, cash_scale: float) -> void:
     var seeds: Array = [1, 2, 3, 4, 5, 6]
     for sd in seeds:
         var gd: Dictionary = DataLoader.load_game_data()
+        DataLoader.relax(gd)
         for k in over:
             gd["companies"][k] = over[k]
         for id in gd["companies"]["list"]:
@@ -30,6 +31,7 @@ func run(label: String, over: Dictionary, cash_scale: float) -> void:
     var others_bust: int = 0
     for sd in seeds:
         var gd: Dictionary = DataLoader.load_game_data()
+        DataLoader.relax(gd)
         gd["balance"]["trend_volatility"] = 0.0
         gd["balance"]["trend_reversion"] = 0.0
         gd["events"]["chance_per_day"] = 0.0
