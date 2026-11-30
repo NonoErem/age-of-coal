@@ -46,7 +46,7 @@ static func staff(state) -> void:
         if not PRIORITY_KINDS.has(str(defs[b["type"]]["kind"])):
             order.append(b)
     for b in order:
-        var def: Dictionary = defs[b["type"]]
+        var def: Dictionary = state.def_of(b)
         var crew: int = crew_of(def)
         var yours: int = 0
         # Your people do not waste their days at a works you stopped or one waiting for repair.
@@ -96,7 +96,7 @@ static func at_work(state) -> int:
 static func your_people(state) -> Dictionary:
     var open_jobs: int = 0
     for b in state.buildings:
-        var def: Dictionary = state.data["buildings"][b["type"]]
+        var def: Dictionary = state.def_of(b)
         if bool(b.get("stopped", false)) or (Crisis.is_damaged(state, b) and not Crisis.holds_post(str(def["kind"]))):
             continue
         open_jobs += crew_of(def)
@@ -125,7 +125,7 @@ static func wear_tools(state) -> int:
 
 ## 0 to 1: how much of its crew a building has today.
 static func crew_ratio(state, b: Dictionary) -> float:
-    var crew: int = crew_of(state.data["buildings"][b["type"]])
+    var crew: int = crew_of(state.def_of(b))
     if crew <= 0:
         return 1.0
     return clampf(float(int(b.get("crew_yours", 0)) + int(b.get("crew_hired", crew))) / float(crew), 0.0, 1.0)
@@ -133,7 +133,7 @@ static func crew_ratio(state, b: Dictionary) -> float:
 
 ## What a building's listed upkeep is multiplied by today: maintenance always, wages only for the hired workers there.
 static func upkeep_mult(state, b: Dictionary) -> float:
-    var def: Dictionary = state.data["buildings"][b["type"]]
+    var def: Dictionary = state.def_of(b)
     var w: float = float(cfg(state).get("wage_share", 0.8))
     var crew: int = crew_of(def)
     var hired_share: float = 1.0
@@ -159,7 +159,7 @@ static func totals(state) -> Dictionary:
     for b in state.buildings:
         if not working(state, b):
             continue
-        needed += crew_of(state.data["buildings"][b["type"]])
+        needed += crew_of(state.def_of(b))
         yours += int(b.get("crew_yours", 0))
         hired += int(b.get("crew_hired", 0))
     var yp: Dictionary = your_people(state)

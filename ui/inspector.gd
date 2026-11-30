@@ -11,6 +11,7 @@ const Rails = preload("res://sim/rails.gd")
 
 signal stop_toggled(uid: int)
 signal repair_requested(uid: int, pay: String)
+signal upgrade_requested(uid: int, pay: String)
 signal demolish_confirmed(uid: int)
 
 var state
@@ -86,9 +87,22 @@ func refresh() -> void:
     var lines: Array = []
 
     if not b.is_empty():
-        var def: Dictionary = state.data["buildings"][b["type"]]
+        var def: Dictionary = state.def_of(b)
         icon.texture = ArtLibrary.building(str(b["type"]))
-        title_label.text = "%s at (%d, %d)" % [str(def["name"]), x, y]
+        var top: int = state.max_level(str(b["type"]))
+        title_label.text = "%s%s at (%d, %d)" % [str(def["name"]), (" — %s" % str(def["level_name"])) if def.has("level_name") else "", x, y]
+        if top > 1:
+            var lv_line: String = "Level %d of %d." % [state.level_of(b), top]
+            var nx: Dictionary = state.next_level(b)
+            if not nx.is_empty():
+                var base_def: Dictionary = state.data["buildings"][b["type"]]
+                var outs: Array = []
+                for r in base_def["outputs"]:
+                    outs.append("%s %s" % [str(snappedf(float(base_def["outputs"][r]) * float(nx["output_mult"]), 0.1)), str(res[r]["name"]).to_lower()])
+                lv_line += " Next: %s, %s a day (times richness) with %d workers, upkeep %s a day. The deposit runs out sooner." % [str(nx["name"]), ", ".join(outs), int(nx["crew"]), Style.money0(int(nx["upkeep_per_day"]))]
+            else:
+                lv_line += " Fully upgraded."
+            lines.append(lv_line)
         var status: String = str(b["status"])
         var res_names: Callable = func(ids: Array) -> String: return Style.names_text(ids, res)
         var damaged: bool = Crisis.is_damaged(state, b)
@@ -196,7 +210,10 @@ func refresh() -> void:
                     lines.append("Nobody to work it. Nothing is dug.")
                     detail_label.add_theme_color_override("font_color", Style.WARN)
                 _:
-                    lines.append("Produces %s a day, times richness" % Style.items_text(def["outputs"], res))
+                    var outs2: Array = []
+                    for r in def["outputs"]:
+                        outs2.append("%s %s" % [str(snappedf(float(def["outputs"][r]), 0.1)), str(res[r]["name"]).to_lower()])
+                    lines.append("Produces %s a day, times richness" % ", ".join(outs2))
         if Crisis.announced(state) and not Crisis.holds_post(str(def["kind"])):
             var cover: int = Crisis.covered_by(state, x, y).size()
             lines.append("Covered by %d defense%s." % [cover, "" if cover == 1 else "s"] if cover > 0 else "Not covered by any defense.")
@@ -305,6 +322,28 @@ func _build_actions(b: Dictionary, def: Dictionary) -> void:
     var uid: int = int(b["uid"])
     if confirming_uid != uid:
         confirming_uid = -1
+    var nxt: Dictionary = state.next_level(b)
+    if not nxt.is_empty():
+        var uc: int = state.upgrade_cost(b)
+        var blocked: String = ""
+        if Crisis.is_damaged(state, b):
+            blocked = "Repair it first."
+        elif str(b["status"]) == "depleted":
+            blocked = "The deposit is worked out."
+        var ub := Button.new()
+        ub.text = "%s: %s" % [str(nxt["name"]), Style.money0(uc)]
+        ub.tooltip_text = blocked if blocked != "" else "Upgrade to %s with money. More output, more workers, more upkeep; the deposit runs out sooner." % str(nxt["name"])
+        ub.disabled = blocked != "" or uc > state.money_cents
+        ub.pressed.connect(func() -> void: upgrade_requested.emit(uid, "money"))
+        actions.add_child(ub)
+        var um: Dictionary = state.upgrade_materials(b)
+        if state.uses_materials() and not um.is_empty():
+            var gub := Button.new()
+            gub.text = "%s: %s" % [str(nxt["name"]), Style.items_text(um, state.data["resources"])]
+            gub.tooltip_text = blocked if blocked != "" else "Upgrade to %s with goods only. The goods price never changes." % str(nxt["name"])
+            gub.disabled = blocked != "" or not state.missing_of(um).is_empty()
+            gub.pressed.connect(func() -> void: upgrade_requested.emit(uid, "goods"))
+            actions.add_child(gub)
     var fix: int = state.repair_cost(uid)
     if fix > 0:
         var rate: int = int(round(float(state.data["crisis"].get("damage", {}).get("repair_rate", 0.5)) * 100.0))

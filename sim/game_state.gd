@@ -409,7 +409,7 @@ func build(building_id: String, x: int, y: int, pay: String = "money") -> Dictio
     var b: Dictionary = {
         "uid": next_uid, "type": building_id, "x": x, "y": y,
         "deposit_id": dep_id, "status": Production.STATUS_BUILT, "missing": [], "carry": {}, "batches": 0,
-        "stopped": false, "paid": cost, "mats": used,
+        "stopped": false, "paid": cost, "mats": used, "level": 1,
     }
     b["health"] = Crisis.max_health(self, b)
     if Crisis.holds_post(def_kind(building_id)):
@@ -420,6 +420,104 @@ func build(building_id: String, x: int, y: int, pay: String = "money") -> Dictio
     People.staff(self)
     Crisis.apply_market(self)   # a new stretch of track can open a line and raise the shipping limit
     return {"ok": true, "cost": cost, "uid": int(b["uid"]), "materials": used, "pay": pay}
+
+
+# ---------- upgrades ----------
+# A building type may list "upgrades" in buildings.json: level 2, 3... each with its own name, output multiplier,
+# crew and upkeep, and its own money price and goods price. b["level"] is 1 when built.
+
+var _level_defs: Dictionary = {}   # "type:level" -> the definition as it stands at that level
+
+
+func level_of(b: Dictionary) -> int:
+    return int(b.get("level", 1))
+
+
+func max_level(building_id: String) -> int:
+    return 1 + data["buildings"][building_id].get("upgrades", []).size()
+
+
+## The level after this one, or {} when it is at the top.
+func next_level(b: Dictionary) -> Dictionary:
+    var ups: Array = data["buildings"][b["type"]].get("upgrades", [])
+    var i: int = level_of(b) - 1
+    return ups[i] if i < ups.size() else {}
+
+
+## The building's definition at its current level: outputs, crew and upkeep as upgraded. Read-only.
+func def_of(b: Dictionary) -> Dictionary:
+    var level: int = level_of(b)
+    var base: Dictionary = data["buildings"][b["type"]]
+    if level <= 1:
+        return base
+    var key: String = "%s:%d" % [b["type"], level]
+    if not _level_defs.has(key):
+        var up: Dictionary = base["upgrades"][level - 2]
+        var d: Dictionary = base.duplicate(true)
+        var outs: Dictionary = {}
+        for res in base["outputs"]:
+            outs[res] = float(base["outputs"][res]) * float(up.get("output_mult", 1.0))
+        d["outputs"] = outs
+        d["crew"] = int(up.get("crew", base.get("crew", 0)))
+        d["upkeep_per_day"] = int(up.get("upkeep_per_day", base["upkeep_per_day"]))
+        d["level_name"] = str(up["name"])
+        _level_defs[key] = d
+    return _level_defs[key]
+
+
+## Money price of the next level (cheaper labour during the invasion lowers it, as for building). -1 at the top.
+func upgrade_cost(b: Dictionary) -> int:
+    var up: Dictionary = next_level(b)
+    if up.is_empty():
+        return -1
+    return int(round(float(up["build_cost"]) * (1.0 - Crisis.build_discount(self, int(b["x"]), int(b["y"])))))
+
+
+## Goods price of the next level: always the same.
+func upgrade_materials(b: Dictionary) -> Dictionary:
+    var out: Dictionary = {}
+    var mats: Dictionary = next_level(b).get("materials", {})
+    for res in mats:
+        out[res] = int(mats[res])
+    return out
+
+
+## Raise a building one level, paying with money or with goods.
+func upgrade(uid: int, pay: String = "money") -> Dictionary:
+    var b: Dictionary = building_by_uid(uid)
+    if b.is_empty():
+        return {"ok": false, "reason": "unknown_building"}
+    var up: Dictionary = next_level(b)
+    if up.is_empty():
+        return {"ok": false, "reason": "top_level"}
+    if Crisis.is_damaged(self, b):
+        return {"ok": false, "reason": "damaged"}
+    if str(b["status"]) == Production.STATUS_DEPLETED:
+        return {"ok": false, "reason": "depleted"}
+    var cost: int = 0
+    var used: Dictionary = {}
+    if pay == "goods":
+        if not uses_materials():
+            return {"ok": false, "reason": "no_goods_price"}
+        used = upgrade_materials(b)
+        var short: Dictionary = missing_of(used)
+        if not short.is_empty():
+            return {"ok": false, "reason": "missing_materials", "missing": short}
+    else:
+        cost = upgrade_cost(b)
+        if cost > money_cents:
+            return {"ok": false, "reason": "insufficient_funds", "cost": cost}
+    money_cents -= cost
+    for res in used:
+        take(res, int(used[res]), "building")
+    b["paid"] = int(b.get("paid", 0)) + cost
+    var mats: Dictionary = b.get("mats", {})
+    for res in used:
+        mats[res] = int(mats.get(res, 0)) + int(used[res])
+    b["mats"] = mats
+    b["level"] = level_of(b) + 1
+    People.staff(self)
+    return {"ok": true, "cost": cost, "materials": used, "pay": pay, "level": int(b["level"]), "name": str(up["name"])}
 
 
 func def_kind(building_id: String) -> String:
@@ -649,9 +747,13 @@ func load_dict(d: Dictionary) -> bool:
             "deposit_id": str(src["deposit_id"]), "status": str(src["status"]),
             "missing": src["missing"].duplicate(), "carry": {}, "batches": int(src.get("batches", 0)),
             "stopped": bool(src.get("stopped", false)), "paid": int(src.get("paid", 0)),
-            "ammo_warned": bool(src.get("ammo_warned", false)),
+            "ammo_warned": bool(src.get("ammo_warned", false)), "level": int(src.get("level", 1)), "mats": {},
         }
+        for res in src.get("mats", {}):
+            b["mats"][res] = int(src["mats"][res])
         if not data["buildings"].has(b["type"]):
+            return false
+        if b["level"] < 1 or b["level"] > max_level(b["type"]):
             return false
         b["health"] = int(src.get("health", Crisis.max_health(self, b)))
         for res in src["carry"]:

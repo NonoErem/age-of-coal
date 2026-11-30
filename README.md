@@ -190,6 +190,27 @@ To regenerate the screenshots: `xvfb-run -a godot --path . --rendering-driver op
 
 ![The Production tab](docs/ledger.png)
 
+## Upgrading mines (buildings.json "upgrades", GameState.upgrade)
+
+- Every mine and the quarry can be raised twice, from its panel once built: **Shaft → Deep shaft → Mechanised pit** (the quarry: Deep cut → Steam quarry).
+
+  | Level | Output | Workers (coal mine) | Upkeep (coal mine) | Money price | Goods price (coal mine) |
+  |---|---|---|---|---|---|
+  | 1 Shaft | x1 | 4 | $25/day | $1,500 (build) | 9 tools, 6 steel |
+  | 2 Deep shaft | x1.6 | 6 | $35/day | $900 (60% of the mine) | 1 machinery, 4 steel |
+  | 3 Mechanised pit | x2.2 | 6 | $50/day | $1,500 (100%) | 2 machinery, 4 steel |
+
+  The other mines follow the same pattern from their own prices: +2 workers at level 2, upkeep x1.4 then x2.0, and goods built on machinery (1, then 2) plus steel, at about 85% of the money price.
+- Like building, each upgrade can be paid **with money** (cheaper labour during the invasion lowers it) **or with goods** (always the same). Both buttons show in the building's panel.
+- The trade-off: the deposit is the same size, so a mechanised pit empties it **2.2 times faster**, and it needs more workers (more of your people, more tools, or more wages).
+- Not while damaged (repair first) or worked out. Demolishing gives back 30% of everything paid, upgrades included.
+- The panel shows "Level 2 of 3" and what the next level gives; the map marks each level above the first with a thin green bar in the corner of the tile.
+- Saves keep each building's level and the goods it took (earlier saves of version 12 load as level 1). A save with a level the data does not have is refused.
+- Any building type can get upgrades by adding an `"upgrades"` list (name, output_mult, crew, upkeep_per_day, build_cost, materials): factories could follow.
+- Sam's checks: `tests/upgrades_test.gd` (28 checks).
+
+![Upgraded mines](docs/upgrades.png)
+
 ## Art
 
 All pictures are SVG, 64 x 64 units, in `art/`:

@@ -126,7 +126,7 @@ static func max_deliverable(state, res: String, days: int) -> int:
 static func production_rate(state, res: String) -> float:
     var rate: float = 0.0
     for b in state.buildings:
-        var def: Dictionary = state.data["buildings"][b["type"]]
+        var def: Dictionary = state.def_of(b)
         if not def["outputs"].has(res) or b["status"] == "depleted" or b["status"] == "stopped":
             continue
         var per_day: float = float(def["outputs"][res])

@@ -27,7 +27,7 @@ static func run_day(state) -> Dictionary:
     var defs: Dictionary = state.data["buildings"]
     var idle_factor: float = float(state.data["balance"]["idle_upkeep_factor"])
     for b in state.buildings:
-        var def: Dictionary = defs[b["type"]]
+        var def: Dictionary = state.def_of(b)
         var kind: String = str(def["kind"])
         var previous: String = str(b["status"])
         if b.get("stopped", false):
@@ -63,7 +63,7 @@ static func current_upkeep(state) -> int:
     var idle_factor: float = float(state.data["balance"]["idle_upkeep_factor"])
     var total: int = 0
     for b in state.buildings:
-        total += upkeep_of(state.data["buildings"][b["type"]], str(b["status"]), idle_factor, People.upkeep_mult(state, b))
+        total += upkeep_of(state.def_of(b), str(b["status"]), idle_factor, People.upkeep_mult(state, b))
     return total
 
 

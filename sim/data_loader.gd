@@ -223,6 +223,14 @@ static func validate(data: Dictionary) -> Array:
                 errors.append("building %s: a wall needs health and mend_per_day of at least 1" % id)
         if bool(data["balance"].get("build_materials", false)) and bd.get("materials", {}).is_empty():
             errors.append("building %s: every building needs a goods price (materials)" % id)
+        for u in bd.get("upgrades", []):
+            if str(u.get("name", "")) == "" or float(u.get("output_mult", 0.0)) < 1.0 or int(u.get("crew", -1)) < 0 or int(u.get("upkeep_per_day", -1)) < 0 or int(u.get("build_cost", 0)) <= 0:
+                errors.append("building %s: each upgrade needs a name, output_mult of at least 1, crew, upkeep and a money price" % id)
+            for res in u.get("materials", {}):
+                if not data["resources"].has(res) or int(u["materials"][res]) < 1:
+                    errors.append("building %s: upgrade %s takes an unknown good or none of it: %s" % [id, str(u.get("name", "")), res])
+            if bool(data["balance"].get("build_materials", false)) and u.get("materials", {}).is_empty():
+                errors.append("building %s: upgrade %s needs a goods price" % [id, str(u.get("name", ""))])
         if int(bd.get("crew", -1)) < 0:
             errors.append("building %s: crew must be 0 or more" % id)
         if bd.get("kind", "") == "shelter" and int(bd.get("housing", 0)) < 1:

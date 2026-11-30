@@ -217,6 +217,12 @@ func refresh() -> void:
             tip.append("Goes on free ground")
         elif def["kind"] == "extractor":
             tip.append("Makes %s a day, times the deposit's richness" % Style.items_text(def["outputs"], res))
+            var ups: Array = def.get("upgrades", [])
+            if not ups.is_empty():
+                var names: Array = []
+                for u in ups:
+                    names.append("%s (x%s output, %d workers)" % [str(u["name"]), str(u["output_mult"]), int(u["crew"])])
+                tip.append("Upgrades, once built: " + ", then ".join(names))
             tip.append("Goes on a %s deposit" % str(res[def["deposit"]]["name"]).to_lower())
         else:
             tip.append("Each batch turns %s into %s" % [Style.items_text(def["inputs"], res), Style.items_text(def["outputs"], res)])

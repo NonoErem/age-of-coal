@@ -162,10 +162,15 @@ func _initialize() -> void:
 
     scene.select_tile(cx, cy)
     var mine_uid: int = scene.inspector.selected_uid()
-    check(mine_uid >= 0 and scene.inspector.actions.get_child_count() == 2, "a selected mine shows Stop and Demolish")
+    var labels: Array = scene.inspector.actions.get_children().map(func(c): return str(c.text))
+    check(mine_uid >= 0 and labels.size() == 3 and labels[0].begins_with("Deep shaft: $") and labels.has("Stop") and labels.has("Demolish"), "a selected mine shows Upgrade, Stop and Demolish %s" % str(labels))
+    var up_money: int = s.money_cents
+    scene.inspector.actions.get_child(0).pressed.emit()
+    check(s.level_of(s.building_by_uid(mine_uid)) == 2 and up_money - s.money_cents == 90000 and "upgraded to Deep shaft" in scene.event_log.text.get_parsed_text(), "pressing it upgrades the mine and logs it")
+    check("Coal mine — Deep shaft" in scene.inspector.title_label.text and "Level 2 of 3" in scene.inspector.detail_label.text, "the inspector shows the new level")
     scene.inspector.on_stop_pressed()
     check(s.building_by_uid(mine_uid)["status"] == "stopped" and "stopped" in scene.event_log.text.get_parsed_text(), "Stop stops it and says so in the log")
-    check("Stopped by you" in scene.inspector.detail_label.text and scene.inspector.actions.get_child(0).text == "Restart", "the inspector offers Restart")
+    check("Stopped by you" in scene.inspector.detail_label.text and scene.inspector.actions.get_children().any(func(c): return str(c.text) == "Restart"), "the inspector offers Restart")
     scene.toggle_selected_building()
     check(not s.building_by_uid(mine_uid)["stopped"] and "restarted" in scene.event_log.text.get_parsed_text(), "the P key restarts it")
 

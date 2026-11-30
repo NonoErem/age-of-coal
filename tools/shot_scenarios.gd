@@ -114,6 +114,28 @@ func run(scene: Control, name: String) -> void:
                 Crisis.apply_market(s)
             scene.refresh_all()
             scene.night.color = Crisis.night_tint(s)
+        "upgrades":
+            s.data["events"]["chance_per_day"] = 0.0
+            _stock_up(s)
+            s.money_cents = 90000000
+            var picks: Array = []
+            for dep in ["coal_2", "coal_1", "iron_1", "limestone_1"]:
+                var info: Dictionary = s.data["map"]["deposits"][dep]
+                var kind: String = {"coal": "coal_mine", "iron_ore": "iron_mine", "limestone": "limestone_quarry"}[str(info["resource"])]
+                var r: Dictionary = s.build(kind, int(info["x"]), int(info["y"]))
+                if r["ok"]:
+                    picks.append(int(r["uid"]))
+            s.build("warehouse", 6, 5)
+            s.upgrade(picks[0])
+            s.upgrade(picks[0], "goods")
+            s.upgrade(picks[1])
+            s.upgrade(picks[2], "goods")
+            for d in 4:
+                s.advance_day()
+            var sel: Dictionary = s.building_by_uid(picks[1])
+            scene.build_bar.set_pay("goods")
+            scene.select_tile(int(sel["x"]), int(sel["y"]))
+            scene.refresh_all()
         "walls", "ledger":
             s.data["events"]["chance_per_day"] = 0.0
             s.data["crisis"]["aliens"]["spawn_base"] = 0.0

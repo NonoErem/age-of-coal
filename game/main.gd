@@ -86,7 +86,7 @@ func _ready() -> void:
 
 
 func _welcome() -> void:
-    event_log.add("Welcome. You have %s, 50 coal, 20 iron ore, 8 steel and 14 tools. Buildings cost goods as well as cash: the build bar shows what each one needs. Pick a mine at the bottom left, then click a deposit on the map. Shipping is limited to 60 units of each good a day: only railways raise it. The Contracts tab has a first job waiting. You can keep %d units: sell stock or build warehouses. Esc opens the menu to save or load." % [Style.money0(state.money_cents), state.capacity()], "info", state.day)
+    event_log.add("Welcome. You have %s, 50 coal, 20 iron ore, 8 steel and 14 tools. Every building can be paid with money or with goods (the two tabs above the build bar). Pick a mine at the bottom left, then click a deposit on the map. Shipping is limited to 60 units of each good a day: only railways raise it. The Contracts tab has a first job waiting. You can keep %d units: sell stock or build warehouses. Select a mine to upgrade it. Esc opens the menu to save or load." % [Style.money0(state.money_cents), state.capacity()], "info", state.day)
 
 
 # ---------- building the screen ----------
@@ -143,6 +143,7 @@ func _build_ui() -> void:
     inspector.stop_toggled.connect(toggle_building_stopped)
     inspector.demolish_confirmed.connect(demolish_building)
     inspector.repair_requested.connect(repair_building)
+    inspector.upgrade_requested.connect(upgrade_building)
     left.add_child(inspector)
     build_bar = BuildBar.new()
     build_bar.setup(state)
@@ -440,6 +441,23 @@ func demolish_building(uid: int) -> void:
         log_message("Demolished %s at (%d, %d). Refund %s." % [name_text, int(r["x"]), int(r["y"]), Style.money(int(r["refund"]))], "good")
     else:
         log_message("Cannot demolish %s: %s" % [name_text, Inspector.reason_text(str(r["reason"]))], "warn")
+    refresh_all()
+
+
+func upgrade_building(uid: int, pay: String = "money") -> void:
+    var b: Dictionary = state.building_by_uid(uid)
+    if b.is_empty():
+        return
+    var name_text: String = str(state.data["buildings"][b["type"]]["name"])
+    var r: Dictionary = state.upgrade(uid, pay)
+    if r["ok"]:
+        log_message("%s at (%d, %d) upgraded to %s for %s." % [name_text, int(b["x"]), int(b["y"]), str(r["name"]), Style.items_text(r["materials"], state.data["resources"]) if pay == "goods" else Style.money(int(r["cost"]))], "good")
+    elif str(r["reason"]) == "missing_materials":
+        log_message("Cannot upgrade %s: short of %s." % [name_text, Style.items_text(r["missing"], state.data["resources"])], "warn")
+    elif str(r["reason"]) == "insufficient_funds":
+        log_message("Cannot upgrade %s: it costs %s." % [name_text, Style.money(int(r["cost"]))], "warn")
+    else:
+        log_message("Cannot upgrade %s: %s" % [name_text, str(r["reason"]).replace("_", " ")], "warn")
     refresh_all()
 
 
