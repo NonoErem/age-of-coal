@@ -49,6 +49,7 @@ func _draw() -> void:
     var view := Rect2(Vector2.ZERO, map_view.size)
     var mini: Rect2 = map_view.minimap_rect()
     var tile: float = float(map_view.tile)
+    var beams: Array = []
     for b in state.buildings:
         if not is_lit(state, b):
             continue
@@ -58,12 +59,28 @@ func _draw() -> void:
         var c: Vector2 = to_me * r.get_center()
         var def: Dictionary = state.data["buildings"][b["type"]]
         if str(def["kind"]) == "light" and str(b["status"]) == "lit":
-            var reach: float = (float(def["range"]) + 0.5) * tile
-            var box := Rect2(r.get_center() - Vector2(reach, reach), Vector2(reach, reach) * 2.0).intersection(view)
-            draw_rect(Rect2(to_me * box.position, box.size), Color(0.20, 0.20, 0.14, 0.55 * dark))
+            beams.append([int(b["x"]), int(b["y"]), int(def["range"])])
         # A soft warm glow around the building, then its windows.
         for k in [1.0, 0.72, 0.48]:
             draw_circle(c, tile * 0.62 * k, Color(0.42, 0.28, 0.10, 0.42 * dark))
         var w: float = maxf(2.0, tile * 0.09)
         for off in [Vector2(-0.18, 0.12), Vector2(0.14, 0.12), Vector2(-0.02, -0.06)]:
             draw_rect(Rect2(c + off * tile - Vector2(w, w) * 0.5, Vector2(w, w)), Color(1.0, 0.78, 0.35, 1.0 * dark))
+
+    _draw_beams(beams, to_me, view, dark)
+
+
+## The ground the searchlights cover gets one pale shade, however many beams overlap on it.
+func _draw_beams(beams: Array, to_me: Transform2D, view: Rect2, dark: float) -> void:
+    var tiles: Dictionary = map_view.covered_tiles(beams)
+    var col := Color(0.20, 0.20, 0.14, 0.55 * dark)
+    for t in tiles:
+        if tiles.has(Vector2i(t.x - 1, t.y)):
+            continue
+        var n: int = 1
+        while tiles.has(Vector2i(t.x + n, t.y)):
+            n += 1
+        var tl: Rect2 = map_view._tile_rect(t.x, t.y)
+        var run := Rect2(tl.position, Vector2(n * float(map_view.tile), float(map_view.tile))).intersection(view)
+        if run.size.x > 0.0 and run.size.y > 0.0:
+            draw_rect(Rect2(to_me * run.position, run.size), col)

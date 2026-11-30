@@ -136,6 +136,8 @@ func _init() -> void:
     check(mv.pan == pan_before, "and leaves the map alone when the tile is already visible")
     var vis: Rect2i = mv.visible_range()
     check(vis.size.x <= ceili(mv.size.x / mv.tile) + 2 and vis.position.x >= 0 and vis.end.x <= 40 and vis.end.y <= 24, "only the tiles on screen are drawn (%d x %d)" % [vis.size.x, vis.size.y])
+    var cov: Dictionary = mv.covered_tiles([[5, 5, 2], [6, 5, 2], [0, 0, 1]])
+    check(cov.size() == 5 * 5 + 5 + 4, "overlapping reaches count each tile once (%d tiles)" % cov.size())
 
     print("Mouse: dragging")
     mv = make_view(700, 340)

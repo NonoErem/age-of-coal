@@ -215,7 +215,7 @@ func run(scene: Control, name: String) -> void:
             _stock_up(s)
             s.data["events"]["chance_per_day"] = 0.0
             s.money_cents = 90000000
-            for spot in [["coke_oven", 9, 7], ["blast_furnace", 11, 7], ["steelworks", 13, 8], ["warehouse", 10, 9], ["munitions_works", 12, 10], ["mg_nest", 8, 5], ["mg_nest", 14, 6], ["field_battery", 11, 5], ["shelter", 12, 6], ["shelter", 10, 8], ["granary", 8, 9], ["searchlight", 9, 5], ["coke_oven", 28, 16], ["mg_nest", 7, 8]]:
+            for spot in [["coke_oven", 9, 7], ["blast_furnace", 11, 7], ["steelworks", 13, 8], ["warehouse", 10, 9], ["munitions_works", 12, 10], ["mg_nest", 8, 5], ["mg_nest", 14, 6], ["field_battery", 11, 5], ["shelter", 12, 6], ["shelter", 10, 8], ["granary", 8, 9], ["searchlight", 9, 5], ["searchlight", 11, 4], ["coke_oven", 28, 16], ["mg_nest", 7, 8]]:
                 var placed: bool = false
                 for rr in 4:
                     for dy in range(-rr, rr + 1):

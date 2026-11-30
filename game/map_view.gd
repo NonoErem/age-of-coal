@@ -367,7 +367,9 @@ func _draw() -> void:
         for y in range(vis.position.y, vis.end.y + 1):
             draw_line(origin + Vector2(0, y * tile), origin + Vector2(cells.x * tile, y * tile), Color(Style.PAPER_DEEP, 0.4), 1.0)
 
-    _draw_surveyed(vis)
+    # Surveyed ground is tinted only while a survey tool is chosen.
+    if survey_level > 0:
+        _draw_surveyed(vis)
 
     # Legal tiles for the chosen building.
     if tool_id != "":
@@ -683,20 +685,52 @@ func _draw_alien(a: Dictionary) -> void:
     _health_bar(Rect2(r.position + Vector2(2, 1), Vector2(r.size.x - 4, 4)), clampf(float(a["hp"]) / float(a["max_hp"]), 0.0, 1.0))
 
 
+## Tiles reached by a set of squares [x, y, range]: each tile counts once, however many squares cover it.
+func covered_tiles(squares: Array) -> Dictionary:
+    var cells: Vector2i = map_size_tiles()
+    var out := {}
+    for q in squares:
+        for y in range(maxi(0, int(q[1]) - int(q[2])), mini(cells.y - 1, int(q[1]) + int(q[2])) + 1):
+            for x in range(maxi(0, int(q[0]) - int(q[2])), mini(cells.x - 1, int(q[0]) + int(q[2])) + 1):
+                out[Vector2i(x, y)] = true
+    return out
+
+
+## Fills covered tiles once each (runs along a row are merged into one rectangle).
+func _fill_tiles(tiles: Dictionary, fill: Color) -> void:
+    for t in tiles:
+        if tiles.has(Vector2i(t.x - 1, t.y)):
+            continue
+        var n: int = 1
+        while tiles.has(Vector2i(t.x + n, t.y)):
+            n += 1
+        var tl: Rect2 = _tile_rect(t.x, t.y)
+        draw_rect(Rect2(tl.position, Vector2(n * tile, tile)), fill)
+
+
 ## Reach of the defenses: every one when "Cover" is on, the selected one, and the one being placed.
+## Overlapping reaches are not added up: a covered tile has one shade, whatever the number of defenses on it.
 func _draw_cover() -> void:
     var defs: Dictionary = state.data["buildings"]
     var sel: Dictionary = state.building_at(selected.x, selected.y) if selected.x >= 0 else {}
+    var lights: Array = []
+    var guns: Array = []
+    var shown: Array = []
     for b in state.buildings:
         var def: Dictionary = defs[b["type"]]
-        if str(def["kind"]) != "defense" and str(def["kind"]) != "light":
-            continue
-        if str(def["kind"]) == "light":
-            if show_cover or (not sel.is_empty() and int(sel["uid"]) == int(b["uid"])):
-                _range_box(int(b["x"]), int(b["y"]), int(def["range"]), Color(Style.WARN, 0.06), Color(Style.WARN, 0.6))
+        var kind: String = str(def["kind"])
+        if kind != "defense" and kind != "light":
             continue
         if show_cover or (not sel.is_empty() and int(sel["uid"]) == int(b["uid"])):
-            _range_box(int(b["x"]), int(b["y"]), int(def["range"]), Color(Style.SELECT, 0.08), Color(Style.SELECT, 0.6))
+            var q := [int(b["x"]), int(b["y"]), int(def["range"])]
+            shown.append([q, kind])
+            (lights if kind == "light" else guns).append(q)
+    _fill_tiles(covered_tiles(lights), Color(Style.WARN, 0.06))
+    _fill_tiles(covered_tiles(guns), Color(Style.SELECT, 0.08))
+    for e in shown:
+        var q: Array = e[0]
+        var warm: bool = e[1] == "light"
+        _range_box(q[0], q[1], q[2], Color(0, 0, 0, 0), Color(Style.WARN, 0.6) if warm else Color(Style.SELECT, 0.6))
     if tool_id != "" and hover.x >= 0 and (str(defs[tool_id]["kind"]) == "defense" or str(defs[tool_id]["kind"]) == "light"):
         _range_box(hover.x, hover.y, int(defs[tool_id]["range"]), Color(Style.GOOD, 0.12), Style.GOOD)
 
@@ -709,7 +743,8 @@ func _range_box(x: int, y: int, rr: int, fill: Color, line: Color) -> void:
     var y1: int = mini(cells.y - 1, y + rr)
     var tl: Rect2 = _tile_rect(x0, y0)
     var box := Rect2(tl.position, Vector2((x1 - x0 + 1) * tile, (y1 - y0 + 1) * tile))
-    draw_rect(box, fill)
+    if fill.a > 0.0:
+        draw_rect(box, fill)
     draw_rect(box, line, false, 2.0)
 
 
