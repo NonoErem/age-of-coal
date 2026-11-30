@@ -212,6 +212,13 @@ To regenerate the screenshots: `xvfb-run -a godot --path . --rendering-driver op
 
 ![Upgraded mines](docs/upgrades.png)
 
+## Map clarity and the day clock
+
+- No grid lines on the map in play, and no outline round building plots; a faint grid shows only while placing a building or a survey.
+- The coal, iron and copper mines carry their ore heap at about 1.7 times the old size, in front of the headframe, so the kind of mine reads at a glance.
+- A small 24-hour clock beside Play: the hand goes round once per game day (a day runs from 6:00 to 6:00, when the standing orders and rules act), night hours shaded, the hand red while paused.
+- Fix: paying with goods only no longer needs money; building with goods was refused while in debt ("it costs $0.00"). A mine's land still needs money.
+
 ## Holding out: munitions, storage and leaving shelters (from a player's day-1069 collapse)
 
 A player's save (day 1038, 392 buildings, 740 people) lost every one of its people on day 1069, though it had food and tools. The chain:

@@ -429,7 +429,8 @@ func build(building_id: String, x: int, y: int, pay: String = "money") -> Dictio
             return {"ok": false, "reason": "missing_materials", "missing": short, "cost": cost}
     else:
         cost = build_cost(building_id, dep_id, x, y)
-    if cost > money_cents:
+    # Only a price in money needs money: goods alone go through even when you are in debt.
+    if cost > 0 and cost > money_cents:
         return {"ok": false, "reason": "insufficient_funds", "cost": cost}
     money_cents -= cost
     for res in used:

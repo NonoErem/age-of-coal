@@ -162,6 +162,9 @@ func _initialize() -> void:
 
     scene.select_tile(cx, cy)
     var mine_uid: int = scene.inspector.selected_uid()
+    scene.top_bar.clock.set_time(0.25, true)
+    check(scene.top_bar.clock.hour_text() == "12:00" and "12:00" in scene.top_bar.clock.tooltip_text, "a quarter through the day the clock shows noon (a day starts at 6:00)")
+    scene.top_bar.clock.set_time(0.0, false)
     var labels: Array = scene.inspector.actions.get_children().map(func(c): return str(c.text))
     check(mine_uid >= 0 and labels.size() == 3 and labels[0].begins_with("Deep shaft: $") and labels.has("Stop") and labels.has("Demolish"), "a selected mine shows Upgrade, Stop and Demolish %s" % str(labels))
     var up_money: int = s.money_cents

@@ -519,10 +519,12 @@ func accept_offer_for_test() -> void:
 # ---------- the clock ----------
 
 func _process(delta: float) -> void:
-    if not running or menu.visible or telegram.visible:
+    var day_len: float = float(state.data["balance"]["day_seconds"])
+    var ticking: bool = running and not menu.visible and not telegram.visible
+    top_bar.clock.set_time(acc / day_len, ticking)
+    if not ticking:
         return
     acc += delta * speed
-    var day_len: float = float(state.data["balance"]["day_seconds"])
     var advanced: bool = false
     while acc >= day_len:
         acc -= day_len

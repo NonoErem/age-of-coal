@@ -119,6 +119,14 @@ func _init() -> void:
     poor.inventory["limestone"] = 20
     poor.inventory["steel"] = 1
     check(poor.build("wall", 10, 8, "goods")["ok"] and poor.money_cents == 100, "with goods you can build with no money at all")
+    var debt = game(0, -50000)
+    debt.inventory["limestone"] = 20
+    debt.inventory["steel"] = 1
+    check(debt.build("wall", 10, 8, "goods")["ok"] and debt.money_cents == -50000, "even in debt")
+    var dm: Dictionary = debt.data["map"]["deposits"]["coal_2"]
+    debt.inventory["tools"] = 20
+    debt.inventory["steel"] = 20
+    check(debt.build("coal_mine", int(dm["x"]), int(dm["y"]), "goods")["reason"] == "insufficient_funds", "but a mine's land still needs money")
 
     print("Two ways to repair")
     var g2 = rich(game())

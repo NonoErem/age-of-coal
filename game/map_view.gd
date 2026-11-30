@@ -1,6 +1,6 @@
 extends Control
 ## The map: ground, deposits, buildings, selection, and build mode. Drawn like a survey sheet:
-## paper ground with hatching, a ruled grid and coordinates along the edges.
+## paper ground with hatching and coordinates along the edges (a faint grid only while placing).
 ## With a tool chosen, every legal tile is tinted green and the hovered tile shows the building ghosted in,
 ## green if it fits and red if not. The tile size follows the window size.
 
@@ -333,10 +333,12 @@ func _draw() -> void:
 
     draw_rect(map_rect, Style.PAPER_LIGHT)
     _draw_ground(vis)
-    for x in range(vis.position.x, vis.end.x + 1):
-        draw_line(origin + Vector2(x * tile, 0), origin + Vector2(x * tile, cells.y * tile), Color(Style.PAPER_DEEP, 0.65), 1.0)
-    for y in range(vis.position.y, vis.end.y + 1):
-        draw_line(origin + Vector2(0, y * tile), origin + Vector2(cells.x * tile, y * tile), Color(Style.PAPER_DEEP, 0.65), 1.0)
+    # No grid in play, for a clearer map; a faint one only while placing a building or a survey, to aim by.
+    if tool_id != "" or survey_level > 0:
+        for x in range(vis.position.x, vis.end.x + 1):
+            draw_line(origin + Vector2(x * tile, 0), origin + Vector2(x * tile, cells.y * tile), Color(Style.PAPER_DEEP, 0.4), 1.0)
+        for y in range(vis.position.y, vis.end.y + 1):
+            draw_line(origin + Vector2(0, y * tile), origin + Vector2(cells.x * tile, y * tile), Color(Style.PAPER_DEEP, 0.4), 1.0)
 
     _draw_surveyed(vis)
 
@@ -587,7 +589,6 @@ func _draw_building(b: Dictionary, font: Font) -> void:
         if def["kind"] != "extractor":
             # Factories get a plot of ground. Mines stand directly on their deposit.
             draw_rect(r, Style.PAPER_DARK)
-            draw_rect(r, Style.INK_SOFT, false, 1.0)
         draw_texture_rect(tex, r.grow(-1), false)
     else:
         draw_rect(r.grow(-2), Style.SOOT if def["kind"] == "extractor" else Style.FACTORY)

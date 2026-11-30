@@ -2,6 +2,7 @@ extends PanelContainer
 ## Day, cash, upkeep and the time controls.
 
 const Style = preload("res://ui/style.gd")
+const DayClock = preload("res://ui/day_clock.gd")
 const Production = preload("res://sim/production.gd")
 const Crisis = preload("res://sim/crisis.gd")
 const People = preload("res://sim/people.gd")
@@ -18,6 +19,7 @@ var upkeep_label: Label
 var storage_label: Label
 var people_label: Label
 var play_button: Button
+var clock: Control
 var speed_buttons: Dictionary = {}
 
 
@@ -65,6 +67,8 @@ func setup(p_state) -> void:
     play_button.tooltip_text = "Play / pause (Space)"
     play_button.pressed.connect(func() -> void: pause_toggled.emit())
     row.add_child(play_button)
+    clock = DayClock.new()
+    row.add_child(clock)
 
     var group := ButtonGroup.new()
     for s in [1, 2, 4]:
