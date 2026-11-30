@@ -217,6 +217,16 @@ To regenerate the screenshots: `xvfb-run -a godot --path . --rendering-driver op
 - No grid lines on the map in play, and no outline round building plots; a faint grid shows only while placing a building or a survey.
 - The coal, iron and copper mines carry their ore heap at about 1.7 times the old size, in front of the headframe, so the kind of mine reads at a glance.
 - A small 24-hour clock beside Play: the hand goes round once per game day (a day runs from 6:00 to 6:00, when the standing orders and rules act), night hours shaded, the hand red while paused.
+- **Fold** (button on the map, or **F**): the side panel and the log fold away and the map takes the whole width; F again brings them back.
+- **Problems** (button on the map, or **X**): every building that is stopped, paused (missing inputs, storage full), worked out, damaged,
+  short of workers, unprotected or out of ammunition gets a red ring, and the rest are dimmed. Walls never count: they mend by themselves.
+- **Highlight by type**: while placing a building, the ones of that kind already on the map are framed and the rest are dimmed.
+- **Night darkness** in the menu (Display): 100%, 75%, 50% or 25% of the designed darkness, saved with the other display settings.
+
+![Problems, with the panels folded](docs/problems.png)
+
+![Highlight by type while placing a coke oven](docs/highlight.png)
+
 - Fix: paying with goods only no longer needs money; building with goods was refused while in debt ("it costs $0.00"). A mine's land still needs money.
 
 ## Holding out: munitions, storage and leaving shelters (from a player's day-1069 collapse)

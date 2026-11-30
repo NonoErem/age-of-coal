@@ -12,12 +12,14 @@ signal load_requested(slot: String)
 signal new_game_requested()
 signal quit_requested()
 signal display_changed(window_key: String, ui_scale: float)
+signal night_changed(strength: float)
 
 var save_dir: String = SaveManager.DEFAULT_DIR
 var has_progress: bool = false
 var rows_box: VBoxContainer
 var window_pick: OptionButton
 var scale_pick: OptionButton
+var night_pick: OptionButton
 var bottom_box: HBoxContainer
 var message_label: Label
 var confirming: Dictionary = {}  # {"kind": "save" | "load" | "new", "slot": String}
@@ -79,6 +81,12 @@ func setup() -> void:
         scale_pick.add_item("Text %d%%" % int(round(float(sc) * 100.0)))
     scale_pick.item_selected.connect(_on_display_pick)
     display_row.add_child(scale_pick)
+    night_pick = OptionButton.new()
+    night_pick.tooltip_text = "How dark the screen gets when night falls with the invasion. Lighter keeps the mood and rests the eyes."
+    for nt in DisplaySettings.NIGHTS:
+        night_pick.add_item("Night %d%%" % int(round(float(nt) * 100.0)))
+    night_pick.item_selected.connect(func(i: int) -> void: night_changed.emit(float(DisplaySettings.NIGHTS[i])))
+    display_row.add_child(night_pick)
 
     message_label = Label.new()
     message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -91,7 +99,12 @@ func setup() -> void:
 
 
 ## Shows the current display settings without announcing a change.
-func set_display(window_key: String, ui_scale: float) -> void:
+func set_display(window_key: String, ui_scale: float, night: float = 1.0) -> void:
+    var ni: int = 0
+    for i in DisplaySettings.NIGHTS.size():
+        if is_equal_approx(float(DisplaySettings.NIGHTS[i]), night):
+            ni = i
+    night_pick.select(ni)
     window_pick.select(maxi(0, DisplaySettings.WINDOW_ORDER.find(window_key)))
     var idx: int = 0
     for i in DisplaySettings.SCALES.size():

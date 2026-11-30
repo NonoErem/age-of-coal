@@ -6,6 +6,7 @@ var failures: int = 0
 
 
 const Style = preload("res://ui/style.gd")
+const Production = preload("res://sim/production.gd")
 const DataLoader = preload("res://sim/data_loader.gd")
 const SaveManager = preload("res://game/save_manager.gd")
 const MarketEvents = preload("res://sim/market_events.gd")
@@ -461,6 +462,34 @@ func _initialize() -> void:
     check(scene.night.get_index() < scene.menu.get_index() and scene.night.get_index() < scene.telegram.get_index(), "the menu and telegrams stay above the night, bright")
     scene.map_view.cover_button.button_pressed = true
     check(scene.map_view.show_cover, "the Cover button shows the defenses' reach")
+    var full_dark: Color = scene.night.color
+    scene.night.strength = 0.5
+    scene.night.refresh(true)
+    check(scene.night.color.v > full_dark.v, "a lighter night setting lightens the screen")
+    scene.night.strength = 1.0
+    scene.night.refresh(true)
+    var map_w: float = scene.map_view.size.x
+    var fe := InputEventKey.new()
+    fe.keycode = KEY_F
+    fe.pressed = true
+    scene._unhandled_input(fe)
+    await process_frame
+    await process_frame
+    check(scene.folded and not scene.tabs.visible and not scene.event_log.visible and scene.map_view.size.x > map_w + 100.0, "F folds the side panel and the log away: the map grows (%d -> %d)" % [int(map_w), int(scene.map_view.size.x)])
+    scene._unhandled_input(fe)
+    await process_frame
+    check(not scene.folded and scene.tabs.visible and scene.event_log.visible, "and F brings them back")
+    oven["status"] = "paused_storage_full"
+    check(Production.problem(s, oven) == "storage full", "a paused oven has a problem: storage full")
+    var xe := InputEventKey.new()
+    xe.keycode = KEY_X
+    xe.pressed = true
+    scene._unhandled_input(xe)
+    check(scene.map_view.show_problems, "X shows the problems on the map")
+    scene._unhandled_input(xe)
+    check(not scene.map_view.show_problems, "and hides them")
+    var wall_b: Dictionary = {"type": "wall", "status": "damaged", "health": 10, "x": 0, "y": 0, "uid": -1}
+    check(Production.problem(s, wall_b) == "", "a damaged wall is no problem: it mends")
 
 
     clean_test_dir()

@@ -12,11 +12,13 @@ const WINDOWS := {
 }
 const WINDOW_ORDER := ["1280x720", "1600x900", "1920x1080", "fullscreen"]
 const SCALES := [1.0, 1.25, 1.5]
+const NIGHTS := [1.0, 0.75, 0.5, 0.25]   # how dark the invasion night may get on screen
 const MIN_WINDOW := Vector2i(1000, 640)
 const DECORATIONS := Vector2i(16, 48)  # room kept for the title bar and window borders
 
 var window: String = "1280x720"
 var ui_scale: float = 1.0
+var night: float = 1.0
 
 
 static func label(key: String) -> String:
@@ -36,6 +38,10 @@ static func load_from(path: String = PATH) -> RefCounted:
     for allowed in SCALES:
         if is_equal_approx(sc, float(allowed)):
             s.ui_scale = float(allowed)
+    var nt: float = float(parsed.get("night", 1.0))
+    for allowed in NIGHTS:
+        if is_equal_approx(nt, float(allowed)):
+            s.night = float(allowed)
     return s
 
 
@@ -47,7 +53,7 @@ func save_to(path: String = PATH) -> int:
     var f: FileAccess = FileAccess.open(path, FileAccess.WRITE)
     if f == null:
         return FileAccess.get_open_error()
-    f.store_string(JSON.stringify({"window": window, "ui_scale": ui_scale}))
+    f.store_string(JSON.stringify({"window": window, "ui_scale": ui_scale, "night": night}))
     f.close()
     return OK
 

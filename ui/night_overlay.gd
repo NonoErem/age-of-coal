@@ -7,6 +7,7 @@ const Crisis = preload("res://sim/crisis.gd")
 
 var state
 var _tween: Tween
+var strength: float = 1.0   # from the settings: 1.0 as designed, less for a lighter night
 
 
 func setup(p_state) -> void:
@@ -16,19 +17,23 @@ func setup(p_state) -> void:
     var mat := CanvasItemMaterial.new()
     mat.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL
     material = mat
-    color = Crisis.night_tint(state)
+    color = _target()
     visible = color != Color.WHITE
 
 
-## Called every day: glide to the new darkness rather than jump.
-func refresh() -> void:
-    var target: Color = Crisis.night_tint(state)
+func _target() -> Color:
+    return Color.WHITE.lerp(Crisis.night_tint(state), clampf(strength, 0.0, 1.0))
+
+
+## Called every day: glide to the new darkness rather than jump (at once when the setting changes).
+func refresh(now: bool = false) -> void:
+    var target: Color = _target()
     visible = target != Color.WHITE or color != Color.WHITE
     if target.is_equal_approx(color):
         return
     if _tween != null:
         _tween.kill()
-    if not is_inside_tree():
+    if not is_inside_tree() or now:
         color = target
         return
     _tween = create_tween()

@@ -136,7 +136,7 @@ func run(scene: Control, name: String) -> void:
             scene.build_bar.set_pay("goods")
             scene.select_tile(int(sel["x"]), int(sel["y"]))
             scene.refresh_all()
-        "walls", "ledger":
+        "walls", "ledger", "problems", "highlight":
             s.data["events"]["chance_per_day"] = 0.0
             s.data["crisis"]["aliens"]["spawn_base"] = 0.0
             s.data["crisis"]["aliens"]["spawn_growth_per_day"] = 0.0
@@ -173,6 +173,18 @@ func run(scene: Control, name: String) -> void:
             if name == "ledger":
                 scene.clear_tool()
                 scene.tabs.current_tab = 1
+            if name == "problems":
+                scene.clear_tool()
+                scene.map_view.fold_button.button_pressed = true
+                scene.map_view.problems_button.button_pressed = true
+                s.set_building_stopped(int(s.building_at(21, 11)["uid"]), true)
+                var wh: Dictionary = s.building_at(20, 12)
+                wh["health"] = 40
+                wh["status"] = "damaged"
+                scene.map_view.zoom_by(1.6, Vector2(820, 330))
+            if name == "highlight":
+                scene.set_tool("coke_oven")
+                scene.map_view.hover = Vector2i(26, 12)
             scene.refresh_all()
             scene.night.color = Crisis.night_tint(s)
         "rails":

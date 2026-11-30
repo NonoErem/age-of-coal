@@ -8,6 +8,7 @@ const Style = preload("res://ui/style.gd")
 const ArtLibrary = preload("res://game/art_library.gd")
 const Survey = preload("res://sim/survey.gd")
 const Crisis = preload("res://sim/crisis.gd")
+const Production = preload("res://sim/production.gd")
 const Rails = preload("res://sim/rails.gd")
 
 signal tile_clicked(x: int, y: int)
@@ -37,6 +38,10 @@ var _panning: bool = false
 var _mini_drag: bool = false
 var _zoom_row: HBoxContainer
 var cover_button: Button
+var problems_button: Button
+var fold_button: Button
+var show_problems: bool = false           # ring every building with something wrong, dim the rest
+signal fold_toggled(on: bool)
 
 
 func setup(p_state) -> void:
@@ -65,6 +70,28 @@ func _add_zoom_buttons() -> void:
         queue_redraw())
     row.add_child(cover)
     cover_button = cover
+    var prob := Button.new()
+    prob.text = "Problems"
+    prob.toggle_mode = true
+    prob.focus_mode = Control.FOCUS_NONE
+    prob.tooltip_text = "Ring every building that is stopped, paused, short of workers, damaged, unprotected or out of ammunition, and dim the rest (X)"
+    prob.custom_minimum_size = Vector2(74, 26)
+    prob.add_theme_font_size_override("font_size", 13)
+    prob.toggled.connect(func(on: bool) -> void:
+        show_problems = on
+        queue_redraw())
+    row.add_child(prob)
+    problems_button = prob
+    var fold := Button.new()
+    fold.text = "Fold"
+    fold.toggle_mode = true
+    fold.focus_mode = Control.FOCUS_NONE
+    fold.tooltip_text = "Fold away the side panel and the log for a bigger map, or bring them back (F)"
+    fold.custom_minimum_size = Vector2(46, 26)
+    fold.add_theme_font_size_override("font_size", 13)
+    fold.toggled.connect(func(on: bool) -> void: fold_toggled.emit(on))
+    row.add_child(fold)
+    fold_button = fold
     for spec in [["+", "Zoom in (mouse wheel, or the + key)"], ["-", "Zoom out (mouse wheel, or the - key)"], ["Fit", "Back to the automatic zoom (0)"]]:
         var b := Button.new()
         b.text = str(spec[0])
@@ -374,6 +401,7 @@ func _draw() -> void:
                 _draw_wall(b, walls)
             else:
                 _draw_building(b, font)
+            _draw_focus(b)
     for a in state.aliens:
         if screen.has_point(_tile_rect(int(a["x"]), int(a["y"])).get_center()):
             _draw_alien(a)
@@ -551,6 +579,24 @@ func _draw_track(b: Dictionary, track_at: Dictionary, joined: Dictionary) -> voi
     if damaged:
         var frac: float = clampf(float(b["health"]) / float(Crisis.max_health(state, b)), 0.0, 1.0)
         _health_bar(Rect2(r.position + Vector2(2, r.size.y - 7), Vector2(r.size.x - 4, 5)), frac)
+
+
+## Highlight by type (placing a building: the ones of that kind stand out, the rest are dimmed)
+## and the Problems view (buildings with something wrong ringed in red, the rest dimmed).
+func _draw_focus(b: Dictionary) -> void:
+    var r: Rect2 = _tile_rect(int(b["x"]), int(b["y"]))
+    if show_problems:
+        var why: String = Production.problem(state, b)
+        if why == "":
+            draw_rect(r, Color(Style.PAPER_LIGHT, 0.7))
+        else:
+            draw_arc(r.get_center(), tile * 0.62, 0.0, TAU, 28, Style.BAD, maxf(2.5, tile * 0.09), true)
+        return
+    if tool_id != "" and not ["track", "wall"].has(str(state.data["buildings"][tool_id]["kind"])):
+        if str(b["type"]) == tool_id:
+            draw_rect(r.grow(-1), Style.SELECT, false, maxf(2.0, tile * 0.08))
+        else:
+            draw_rect(r, Color(Style.PAPER_LIGHT, 0.6))
 
 
 ## A stretch of wall: a thick stone band reaching out to each wall next to it (diagonals too), so a line reads as one wall.

@@ -20,6 +20,41 @@ const IDLE_STATUSES := [STATUS_PAUSED, STATUS_DEPLETED, STATUS_BLOCKED, STATUS_S
 
 
 ## Runs one day for every building and returns a report.
+## What is wrong with a building, in a few words, or "" if nothing: for the Problems view of the map.
+## Paused, worked out, damaged (walls mend by themselves), out of ammunition or supplies, unprotected, stopped by you, short of workers.
+static func problem(state, b: Dictionary) -> String:
+    var def: Dictionary = state.def_of(b)
+    var kind: String = str(def["kind"])
+    var status: String = str(b.get("status", ""))
+    if kind == "wall":
+        return ""
+    match status:
+        "paused_missing_input":
+            return "missing inputs"
+        "paused_storage_full":
+            return "storage full"
+        "depleted":
+            return "worked out"
+        "damaged":
+            return "damaged"
+        "no_ammo":
+            return "no ammunition"
+        "no_supplies":
+            return "no supplies"
+        "unsafe":
+            return "unprotected"
+        "no_crew":
+            return "no workers"
+        "stopped":
+            return "stopped"
+    if kind == "defense" and int(b.get("health", 0)) < int(def.get("health", 0)):
+        return "damaged"
+    var crew: int = int(def.get("crew", 0))
+    if crew > 0 and not bool(b.get("stopped", false)) and int(b.get("crew_yours", 0)) + int(b.get("crew_hired", crew)) < crew:
+        return "short of workers"
+    return ""
+
+
 static func run_day(state) -> Dictionary:
     var produced: Dictionary = {}
     var consumed: Dictionary = {}

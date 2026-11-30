@@ -2,6 +2,7 @@ extends Control
 ## The main screen. It builds the interface and passes commands to the game state.
 ## Layout: top bar / (map, inspector, build bar | Market, Production, Contracts tabs) / event log.
 ## Keys: Space pause, 1/2/3 speed, N next day, P stop or restart the selected building, Esc stop placing or open the menu,
+## F fold the panels away, X show problems, C show defense cover,
 ## arrow keys move the map, + and - zoom, 0 resets the zoom.
 
 const DataLoader = preload("res://sim/data_loader.gd")
@@ -40,7 +41,8 @@ var speed: int = 1
 var acc: float = 0.0
 var tool_id: String = ""
 var pay_mode: String = "money"
-var _stale: Dictionary = {}   # hidden panels to rebuild when their tab opens
+var _stale: Dictionary = {}
+var folded: bool = false   # hidden panels to rebuild when their tab opens
 var survey_level: int = 0
 var was_negative: bool = false
 var storage_warned: bool = false
@@ -200,9 +202,12 @@ func _build_ui() -> void:
     event_log.setup()
     root.add_child(event_log)
     _fit_side_panel()
+    map_view.fold_toggled.connect(set_folded)
+    folded = false
 
     # Night falls over the game screen, but not over the menu and telegrams.
     night = NightOverlay.new()
+    night.strength = settings.night
     night.setup(state)
     add_child(night)
     night_lights = NightLights.new()
@@ -217,6 +222,7 @@ func _build_ui() -> void:
     menu.load_requested.connect(load_game)
     menu.new_game_requested.connect(new_game)
     menu.display_changed.connect(change_display)
+    menu.night_changed.connect(change_night)
     menu.quit_requested.connect(func() -> void: get_tree().quit())
     add_child(menu)
     telegram = Telegram.new()
@@ -231,12 +237,31 @@ func _notification(what: int) -> void:
 
 
 ## On a big window the panels on the right get a little more room too.
+## Fold away the side panel and the log for a bigger map (the Fold button on the map, or F).
+func set_folded(on: bool) -> void:
+    folded = on
+    tabs.visible = not on
+    event_log.visible = not on
+    if not on:
+        _on_tab_changed(tabs.current_tab)   # bring a hidden heavy panel up to date
+    map_view.queue_redraw()
+
+
 func _fit_side_panel() -> void:
     if tabs != null:
         tabs.custom_minimum_size.x = clampf(size.x * 0.33, 510.0, 660.0)
 
 
 # ---------- menu, saving and loading ----------
+
+## How dark the invasion night may get on screen (a setting in the menu): 1.0 as designed, down to 0.25.
+func change_night(strength: float) -> void:
+    settings.night = strength
+    night.strength = strength
+    night.refresh(true)
+    var saved: bool = settings.save_to() == OK
+    menu.show_message("Night darkness: %d%%.%s" % [int(round(strength * 100.0)), "" if saved else " (Could not save the setting.)"], saved)
+
 
 func change_display(window_key: String, ui_scale: float) -> void:
     settings.window = window_key
@@ -252,7 +277,7 @@ func change_display(window_key: String, ui_scale: float) -> void:
 
 
 func open_menu() -> void:
-    menu.set_display(settings.window, settings.ui_scale)
+    menu.set_display(settings.window, settings.ui_scale, settings.night)
     menu.save_dir = save_dir
     menu.open(state.day > 1 or not state.buildings.is_empty())
 
@@ -569,6 +594,10 @@ func _unhandled_input(event: InputEvent) -> void:
                 toggle_selected_building()
             KEY_C:
                 map_view.cover_button.button_pressed = not map_view.cover_button.button_pressed
+            KEY_X:
+                map_view.problems_button.button_pressed = not map_view.problems_button.button_pressed
+            KEY_F:
+                map_view.fold_button.button_pressed = not map_view.fold_button.button_pressed
             KEY_EQUAL, KEY_PLUS, KEY_KP_ADD:
                 map_view.zoom_by(1.25, map_view.size / 2.0)
             KEY_MINUS, KEY_KP_SUBTRACT:
