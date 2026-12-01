@@ -41,7 +41,7 @@ func setup(p_state) -> void:
     for kind in ["extractor", "factory", "storage", "defense", "shelter", "track"]:
         var label := Label.new()
         label.text = {"extractor": "Mines", "factory": "Factories", "storage": "Storage", "defense": "Defenses", "shelter": "People", "track": "Rail"}[kind]
-        label.add_theme_color_override("font_color", Style.INK_SOFT)
+        label.add_theme_color_override("font_color", Style.BRASS_LIGHT)   # printed on the iron frame
         label.add_theme_font_size_override("font_size", 12)
         label.custom_minimum_size = Vector2(52, 0)
         label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -65,7 +65,7 @@ func setup(p_state) -> void:
     # Surveys share the group: one tool at a time.
     var slabel := Label.new()
     slabel.text = "Survey"
-    slabel.add_theme_color_override("font_color", Style.INK_SOFT)
+    slabel.add_theme_color_override("font_color", Style.BRASS_LIGHT)
     slabel.add_theme_font_size_override("font_size", 12)
     slabel.custom_minimum_size = Vector2(52, 0)
     slabel.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -154,7 +154,7 @@ func _refresh_surveys() -> void:
         b.text = "%s\n%s" % [Survey.level_name(state, level), Style.money0(cost)]
         var deepest: String = "ore just under the surface" if level == 1 else "ore at every depth, the deepest and richest too"
         b.tooltip_text = "%s\nCost %s, paid whatever is found.\nSurveys a %d by %d area around the tile you click and reveals %s.\nRevealed deposits are used like any other: pay the land, build a mine." % [Survey.level_name(state, level), Style.money0(cost), side, side, deepest]
-        var col: Color = Style.INK if cost <= state.money_cents else Style.BAD
+        var col: Color = Style.INK if cost <= state.money_cents else Style.BAD_TEXT
         for k in ["font_color", "font_hover_color", "font_pressed_color"]:
             b.add_theme_color_override(k, col)
 
@@ -234,6 +234,6 @@ func refresh() -> void:
             tip.append("(placeholder numbers, to be confirmed)")
         b.tooltip_text = "\n".join(tip)
         var can: bool = short.is_empty() if goods else cost <= state.money_cents
-        b.add_theme_color_override("font_color", Style.INK if can else Style.BAD)
-        b.add_theme_color_override("font_hover_color", Style.INK if can else Style.BAD)
-        b.add_theme_color_override("font_pressed_color", Style.INK if can else Style.BAD)
+        b.add_theme_color_override("font_color", Style.INK if can else Style.BAD_TEXT)
+        b.add_theme_color_override("font_hover_color", Style.INK if can else Style.BAD_TEXT)
+        b.add_theme_color_override("font_pressed_color", Style.INK if can else Style.BAD_TEXT)

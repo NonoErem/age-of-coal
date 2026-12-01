@@ -19,9 +19,9 @@ func setup() -> void:
 func add(message: String, kind: String = "info", day: int = 0) -> void:
     var color: Color = Style.INK
     match kind:
-        "good": color = Style.GOOD
-        "warn": color = Style.WARN
-        "bad": color = Style.BAD
+        "good": color = Style.GOOD_TEXT
+        "warn": color = Style.WARN_TEXT
+        "bad": color = Style.BAD_TEXT
         "info": color = Style.INK_SOFT
     var prefix: String = ("[color=#%s]Day %d[/color]  " % [Style.hex(Style.INK_SOFT), day]) if day > 0 else ""
     text.append_text("%s[color=#%s]%s[/color]\n" % [prefix, Style.hex(color), message])

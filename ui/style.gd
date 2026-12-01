@@ -13,12 +13,18 @@ const PAPER_LIGHT := Color("ddd4bc")
 const PAPER_DARK := Color("bcb197")
 const PAPER_DEEP := Color("a89d80")
 const INK := Color("211e1a")
-const INK_SOFT := Color("4f483f")
+const INK_SOFT := Color("3a342c")
 const SOOT := Color("3c3c3f")
 const FACTORY := Color("5b4636")
 const GOOD := Color("3d7a4b")
 const WARN := Color("bf7f14")
 const BAD := Color("a43a2c")
+# Text colours: the same hues, darkened until they read on paper (4.5:1 or better on PAPER, tested). GOOD, WARN and BAD stay
+# for dots, bars and anything that is not text.
+const GOOD_TEXT := Color("1f5029")
+const WARN_TEXT := Color("744000")
+const BAD_TEXT := Color("7d2015")
+const BRASS_TEXT := Color("5e4710")
 const SELECT := Color("2c4e7d")
 
 

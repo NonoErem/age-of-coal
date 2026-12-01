@@ -115,20 +115,20 @@ func refresh() -> void:
         var damaged: bool = Crisis.is_damaged(state, b)
         if damaged and not Crisis.holds_post(str(def["kind"])) and not ["wall", "track"].has(str(def["kind"])):
             lines.append("Damaged: it does nothing until repaired (%d of %d health)." % [int(b["health"]), Crisis.max_health(state, b)])
-            detail_label.add_theme_color_override("font_color", Style.BAD)
+            detail_label.add_theme_color_override("font_color", Style.BAD_TEXT)
         if def["kind"] == "defense":
             match status:
                 "firing":
                     lines.append("Firing.")
                 "no_ammo":
                     lines.append("Creatures in reach, but no %s to fire!" % Style.names_text(def.get("ammo", {}).keys(), res))
-                    detail_label.add_theme_color_override("font_color", Style.WARN)
+                    detail_label.add_theme_color_override("font_color", Style.WARN_TEXT)
                 "stopped":
                     lines.append("Stopped by you. It does not fire.")
                     detail_label.add_theme_color_override("font_color", Style.SELECT)
                 "no_crew":
                     lines.append("Nobody to man it! It does not fire.")
-                    detail_label.add_theme_color_override("font_color", Style.WARN)
+                    detail_label.add_theme_color_override("font_color", Style.WARN_TEXT)
                 _:
                     lines.append("Ready. Nothing in reach.")
             var aim: float = Crisis.aim(state, x, y)
@@ -139,7 +139,7 @@ func refresh() -> void:
             match status:
                 "unsafe":
                     lines.append("No supplied defense reaches it: refugees will not stay here.")
-                    detail_label.add_theme_color_override("font_color", Style.WARN)
+                    detail_label.add_theme_color_override("font_color", Style.WARN_TEXT)
                 "stopped":
                     lines.append("Stopped by you. Nobody is housed.")
                     detail_label.add_theme_color_override("font_color", Style.SELECT)
@@ -154,7 +154,7 @@ func refresh() -> void:
                     lines.append("Lit.")
                 "no_supplies":
                     lines.append("Out of %s! It is dark." % Style.names_text(def.get("supplies", {}).keys(), res))
-                    detail_label.add_theme_color_override("font_color", Style.WARN)
+                    detail_label.add_theme_color_override("font_color", Style.WARN_TEXT)
                 "stopped":
                     lines.append("Stopped by you. It is dark.")
                     detail_label.add_theme_color_override("font_color", Style.SELECT)
@@ -166,7 +166,7 @@ func refresh() -> void:
         elif def["kind"] == "wall":
             if damaged:
                 lines.append("Damaged: %d of %d health. Mends %d a day on days nothing hits it." % [int(b["health"]), Crisis.max_health(state, b), int(def["mend_per_day"])])
-                detail_label.add_theme_color_override("font_color", Style.WARN)
+                detail_label.add_theme_color_override("font_color", Style.WARN_TEXT)
             else:
                 lines.append("Whole: %d health. Creatures cannot cross it; they go round, or break through when there is no way round." % Crisis.max_health(state, b))
             lines.append("No crew, no upkeep. Mends itself for free unless destroyed.")
@@ -176,7 +176,7 @@ func refresh() -> void:
                 lines.append("Damaged track: the line is broken here until it is repaired (%d of %d health)." % [int(b["health"]), Crisis.max_health(state, b)])
             elif gid == "":
                 lines.append("Not joined to a gate. Lay track edge to edge from a gate on the map edge.")
-                detail_label.add_theme_color_override("font_color", Style.WARN)
+                detail_label.add_theme_color_override("font_color", Style.WARN_TEXT)
             else:
                 lines.append("Joined to the %s." % str(Rails.gate_at_id(state, gid).get("name", gid)).to_lower())
         elif damaged:
@@ -187,16 +187,16 @@ func refresh() -> void:
             match status:
                 "paused_missing_input":
                     lines.append("Paused: missing %s" % res_names.call(b["missing"]))
-                    detail_label.add_theme_color_override("font_color", Style.WARN)
+                    detail_label.add_theme_color_override("font_color", Style.WARN_TEXT)
                 "paused_storage_full":
                     lines.append("Stopped: nowhere to put what it makes. Storage is full.")
-                    detail_label.add_theme_color_override("font_color", Style.WARN)
+                    detail_label.add_theme_color_override("font_color", Style.WARN_TEXT)
                 "stopped":
                     lines.append("Stopped by you. It makes and uses nothing.")
                     detail_label.add_theme_color_override("font_color", Style.SELECT)
                 "no_crew":
                     lines.append("Nobody to work it.")
-                    detail_label.add_theme_color_override("font_color", Style.WARN)
+                    detail_label.add_theme_color_override("font_color", Style.WARN_TEXT)
                 "running":
                     lines.append("Running %d of %d batches" % [int(b["batches"]), int(def.get("batches_per_day", 1))])
                 _:
@@ -206,16 +206,16 @@ func refresh() -> void:
             match status:
                 "depleted":
                     lines.append("Deposit exhausted. Demolish it to stop paying upkeep.")
-                    detail_label.add_theme_color_override("font_color", Style.WARN)
+                    detail_label.add_theme_color_override("font_color", Style.WARN_TEXT)
                 "paused_storage_full":
                     lines.append("Stopped digging: storage is full.")
-                    detail_label.add_theme_color_override("font_color", Style.WARN)
+                    detail_label.add_theme_color_override("font_color", Style.WARN_TEXT)
                 "stopped":
                     lines.append("Stopped by you. Nothing is dug.")
                     detail_label.add_theme_color_override("font_color", Style.SELECT)
                 "no_crew":
                     lines.append("Nobody to work it. Nothing is dug.")
-                    detail_label.add_theme_color_override("font_color", Style.WARN)
+                    detail_label.add_theme_color_override("font_color", Style.WARN_TEXT)
                 _:
                     var outs2: Array = []
                     for r in def["outputs"]:
@@ -245,7 +245,7 @@ func refresh() -> void:
                     if People.toolless(state) > 0:
                         why_short = "your idle people have no tools, and too few hired workers come"
                     head += " %d place%s empty (%s), so it runs at %d%%." % [crew - have, "" if crew - have == 1 else "s", why_short, int(round(People.crew_ratio(state, b) * 100.0))]
-                    detail_label.add_theme_color_override("font_color", Style.WARN)
+                    detail_label.add_theme_color_override("font_color", Style.WARN_TEXT)
                 head += " "
         var tail: String = ""
         if Crisis.landed(state) and crew > 0:
@@ -273,10 +273,10 @@ func refresh() -> void:
         lines.append("Open line worth +%d units a day of each good; each extra warehouse on the line adds %d (up to %d warehouses)." % [int(gate["bonus"]), int(Rails.cfg(state).get("station_bonus", 0)), int(Rails.cfg(state).get("max_stations", 1))])
         if bool(st["open"]):
             lines.append("Open: %d tiles, %d warehouse%s on it, +%d a day." % [int(st["tiles"]), int(st["stations"]), "" if int(st["stations"]) == 1 else "s", int(st["bonus"])])
-            detail_label.add_theme_color_override("font_color", Style.GOOD)
+            detail_label.add_theme_color_override("font_color", Style.GOOD_TEXT)
         else:
             lines.append("Closed: %d tiles laid, no warehouse beside the line." % int(st["tiles"]))
-            detail_label.add_theme_color_override("font_color", Style.WARN)
+            detail_label.add_theme_color_override("font_color", Style.WARN_TEXT)
     else:
         title_label.text = "Free ground at (%d, %d)" % [x, y]
         lines.append("Room for a factory.")
@@ -287,7 +287,7 @@ func refresh() -> void:
             icon.texture = ArtLibrary.alien(str(a["type"]))
             lines.clear()
         lines.append("%s: %d of %d health, hits a building next to it for %d a day, moves %d tile%s a day. %s" % [str(ad.get("name", a["type"])), int(a["hp"]), int(a["max_hp"]), int(a["attack"]), int(a["speed"]), "" if int(a["speed"]) == 1 else "s", str(ad.get("text", ""))])
-        detail_label.add_theme_color_override("font_color", Style.BAD)
+        detail_label.add_theme_color_override("font_color", Style.BAD_TEXT)
 
     if tool_id != "" and b.is_empty():
         var def2: Dictionary = state.data["buildings"][tool_id]
@@ -380,7 +380,7 @@ func _build_actions(b: Dictionary, def: Dictionary) -> void:
         var q := Label.new()
         q.text = "Demolish for +%s?" % Style.money0(refund)
         q.add_theme_font_size_override("font_size", 12)
-        q.add_theme_color_override("font_color", Style.WARN)
+        q.add_theme_color_override("font_color", Style.WARN_TEXT)
         actions.add_child(q)
         var row := HBoxContainer.new()
         row.add_theme_constant_override("separation", 4)

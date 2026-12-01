@@ -202,7 +202,7 @@ func close() -> void:
 
 func show_message(text: String, good: bool = true) -> void:
     message_label.text = text
-    message_label.add_theme_color_override("font_color", Style.GOOD if good else Style.BAD)
+    message_label.add_theme_color_override("font_color", Style.GOOD_TEXT if good else Style.BAD_TEXT)
     rebuild()
 
 
@@ -229,7 +229,7 @@ func rebuild() -> void:
     if confirming.get("kind", "") == "new":
         var q := Label.new()
         q.text = "Throw away this game and start a new one?"
-        q.add_theme_color_override("font_color", Style.WARN)
+        q.add_theme_color_override("font_color", Style.WARN_TEXT)
         bottom_box.add_child(q)
         bottom_box.add_child(_button("Yes, start over", func() -> void: on_confirm(true)))
         bottom_box.add_child(_button("No", func() -> void: on_confirm(false), 60))
@@ -260,7 +260,7 @@ func _slot_row(slot: String) -> Control:
         detail.text = "Day %d, %s, %d buildings\n%s" % [int(info["day"]), Style.money0(int(info["money_cents"])), int(info["buildings"]), SaveManager.time_text(int(info["saved_at"]))]
     elif info["exists"]:
         detail.text = "Cannot be read: %s" % SaveManager.reason_text(str(info.get("reason", "")))
-        detail.add_theme_color_override("font_color", Style.BAD)
+        detail.add_theme_color_override("font_color", Style.BAD_TEXT)
     else:
         detail.text = "Empty"
         detail.add_theme_color_override("font_color", Style.INK_SOFT)
@@ -270,7 +270,7 @@ func _slot_row(slot: String) -> Control:
     if asking:
         var kind: String = str(confirming["kind"])
         detail.text = "Replace this save with the current game?" if kind == "save" else "Throw away the current game and load this one?"
-        detail.add_theme_color_override("font_color", Style.WARN)
+        detail.add_theme_color_override("font_color", Style.WARN_TEXT)
         row.add_child(_button("Yes", func() -> void: on_confirm(true), 56))
         row.add_child(_button("No", func() -> void: on_confirm(false), 56))
         return row

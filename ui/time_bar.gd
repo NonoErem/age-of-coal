@@ -65,7 +65,7 @@ func refresh() -> void:
         phase_label.add_theme_color_override("font_color", Color.html(str(ph["color"])).darkened(0.25))
         phase_label.tooltip_text = str(ph.get("text", ""))
     threat_label.text = threat_text()
-    threat_label.add_theme_color_override("font_color", Style.BAD if not state.aliens.is_empty() else (Style.WARN if Crisis.announced(state) else Style.INK_SOFT))
+    threat_label.add_theme_color_override("font_color", Style.BAD_TEXT if not state.aliens.is_empty() else (Style.WARN_TEXT if Crisis.announced(state) else Style.INK_SOFT))
     var tips: Array = []
     if Crisis.announced(state):
         for p in Crisis.phases(state):

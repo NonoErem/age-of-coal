@@ -212,7 +212,7 @@ func run(scene: Control, name: String) -> void:
             scene.market_panel.select_resource("coal")
             scene.select_tile(0, 10)
             scene.refresh_all()
-        "refuge", "night_lights":
+        "refuge", "night_lights", "night_zoom":
             _stock_up(s)
             s.data["events"]["chance_per_day"] = 0.0
             s.money_cents = 90000000
@@ -239,6 +239,10 @@ func run(scene: Control, name: String) -> void:
             scene.select_tile(9, 7)
             scene.refresh_all()
             scene.night.color = Crisis.night_tint(s)
+            if name == "night_zoom":
+                # Zoomed in with the searchlights off screen to the left: their beams still reach in.
+                scene.map_view.zoom_by(3.6, scene.map_view.size * 0.5)
+                scene.map_view.center_on(18.0, 6.0)
         "land":
             # A working base by day: mines, ovens, furnaces, a steelworks, smelter and workshop, with their smoke.
             s.data["events"]["chance_per_day"] = 0.0

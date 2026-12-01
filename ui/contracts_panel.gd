@@ -111,12 +111,12 @@ func refresh() -> void:
         v.add_child(_label("%s a unit, %s in all (+%.0f%% over market). %d days to deliver once accepted." % [Style.money(unit), Style.money0(unit * qty), over, int(o["deadline_days"])], 12, Style.INK_SOFT))
         var held: int = state.stock(res_id)
         var row := HBoxContainer.new()
-        var hold: Label = _label("You hold %d of %d" % [held, qty], 12, Style.GOOD if held >= qty else Style.INK_SOFT)
+        var hold: Label = _label("You hold %d of %d" % [held, qty], 12, Style.GOOD_TEXT if held >= qty else Style.INK_SOFT)
         hold.autowrap_mode = TextServer.AUTOWRAP_OFF
         hold.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         row.add_child(hold)
         var left_days: int = int(o["expires_day"]) - state.day + 1
-        var ends: Label = _label("Gone tonight!" if left_days <= 1 else "Open %d more days" % left_days, 12, Style.BAD if left_days <= 1 else (Style.WARN if left_days <= 3 else Style.INK_SOFT))
+        var ends: Label = _label("Gone tonight!" if left_days <= 1 else "Open %d more days" % left_days, 12, Style.BAD_TEXT if left_days <= 1 else (Style.WARN_TEXT if left_days <= 3 else Style.INK_SOFT))
         ends.autowrap_mode = TextServer.AUTOWRAP_OFF
         ends.tooltip_text = "The better an offer pays, the sooner someone else takes it. Last day to accept: day %d." % int(o["expires_day"])
         ends.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -149,7 +149,7 @@ func refresh() -> void:
         bar.value = float(c["delivered"])
         v2.add_child(bar)
         var row2 := HBoxContainer.new()
-        var due_color: Color = Style.BAD if left_days_c <= 3 else (Style.WARN if left_days_c <= 7 else Style.INK_SOFT)
+        var due_color: Color = Style.BAD_TEXT if left_days_c <= 3 else (Style.WARN_TEXT if left_days_c <= 7 else Style.INK_SOFT)
         var prog: Label = _label("%d of %d delivered. %d days left." % [int(c["delivered"]), int(c["quantity"]), left_days_c], 12, due_color)
         prog.autowrap_mode = TextServer.AUTOWRAP_OFF
         prog.size_flags_horizontal = Control.SIZE_EXPAND_FILL

@@ -12,6 +12,9 @@ const Production = preload("res://sim/production.gd")
 const Rails = preload("res://sim/rails.gd")
 const Terrain = preload("res://game/terrain.gd")
 const GROUND_LINE := 58.0 / 64.0                # where the ground is in a building picture (see art/buildings)
+const FOUNDATION_WIDTH := 0.94                 # of a tile
+const FOUNDATION_TOP := Color("b3ab97")
+const FOUNDATION_FRONT := Color("8d856f")
 const BODY_SCALE := {"extractor": 1.0, "default": 1.4}
 
 signal tile_clicked(x: int, y: int)
@@ -620,8 +623,8 @@ func _draw_field(x: int, y: int, r: Rect2, h: int, detail: bool) -> void:
             else:
                 draw_line(r.position + Vector2(r.size.x * f, 2), r.position + Vector2(r.size.x * f, r.size.y - 2), col, 1.0)
     # hedges along the edge of a field
-    var hedge := Color("5d7a47", 0.9)
-    var w: float = maxf(1.5, tile * 0.06)
+    var hedge := Color("6b8553", 0.4)
+    var w: float = maxf(1.0, tile * 0.035)
     if Terrain.kind_at(land, x - 1, y) != Terrain.FIELD and x > 0:
         draw_line(r.position, r.position + Vector2(0, r.size.y), hedge, w)
     if Terrain.kind_at(land, x + 1, y) != Terrain.FIELD and x < int(land["w"]) - 1:
@@ -830,16 +833,20 @@ func _draw_building(b: Dictionary, font: Font) -> void:
         draw_string(font, Vector2(r.position.x, r.position.y + r.size.y * 0.7), str(def.get("symbol", "?")), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, maxi(10, int(tile * 0.36)), Style.PAPER)
 
 
-## Trampled earth (a soft uneven patch, not a square) and a shadow cast to the lower right. Both are one stretched
-## soft-edged blob, which costs far less to draw than a polygon for each building.
+## A foundation for the building (a stone slab with a front edge, so it sits on the ground and does not float like an icon)
+## and a shadow cast to the lower right. Mines stand on their deposit and only get a faint shadow.
 func _draw_footing(b: Dictionary, at: Vector2, w: float, def: Dictionary) -> void:
     var mine: bool = str(def["kind"]) == "extractor"
     var blob: Texture2D = blob_texture()
     if not mine:
-        var hs: int = Terrain.hash2(int(b["x"]), int(b["y"]), 12)
-        var wide: float = w * (0.52 + 0.06 * float(hs % 5) / 4.0)
-        draw_texture_rect(blob, Rect2(at + Vector2(-wide, -w * 0.14), Vector2(wide * 2.0, w * 0.26)), false, Color(0.40, 0.33, 0.24, 0.5))
-    draw_texture_rect(blob, Rect2(at + Vector2(-w * 0.4 + w * 0.09, -w * 0.045), Vector2(w * 0.8, w * 0.13)), false, Color(0.08, 0.06, 0.04, 0.2 if mine else 0.42))
+        var half: float = tile * FOUNDATION_WIDTH * 0.5
+        var depth: float = tile * 0.2
+        var edge: float = maxf(2.0, tile * 0.07)
+        var top := Rect2(at + Vector2(-half, -depth * 0.8), Vector2(half * 2.0, depth))
+        draw_rect(Rect2(top.position + Vector2(0, depth), Vector2(top.size.x, edge)), FOUNDATION_FRONT)
+        draw_rect(top, FOUNDATION_TOP)
+        draw_rect(Rect2(top.position, Vector2(top.size.x, depth + edge)), Color(Style.INK, 0.5), false, 1.0)
+    draw_texture_rect(blob, Rect2(at + Vector2(-w * 0.4 + w * 0.09, -w * 0.045), Vector2(w * 0.8, w * 0.13)), false, Color(0.08, 0.06, 0.04, 0.2 if mine else 0.36))
 
 
 static var _blob_tex: GradientTexture2D

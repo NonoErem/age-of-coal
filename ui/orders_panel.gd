@@ -207,7 +207,7 @@ func _update_preview() -> void:
     if note != "":
         lines.append(note)
     preview.text = "\n".join(lines)
-    preview.add_theme_color_override("font_color", Style.WARN if warn else Style.INK)
+    preview.add_theme_color_override("font_color", Style.WARN_TEXT if warn else Style.INK)
     var max_orders: int = int(state.data["contracts"]["standing"]["max_orders"])
     start_button.disabled = state.standing_orders.size() >= max_orders
     start_button.tooltip_text = "You can run %d standing orders at once." % max_orders if start_button.disabled else ""
@@ -262,7 +262,7 @@ func _card(o: Dictionary) -> Control:
     v.add_child(_label(progress, 12, Style.INK_SOFT))
     var problem: String = result_text(str(o["last_result"]))
     if problem != "":
-        v.add_child(_label("Last day: %s." % problem, 12, Style.WARN))
+        v.add_child(_label("Last day: %s." % problem, 12, Style.WARN_TEXT))
 
     var p := PanelContainer.new()
     p.add_theme_stylebox_override("panel", Style.box(Style.PAPER_LIGHT, Style.INK_SOFT, 1, 3, 8))

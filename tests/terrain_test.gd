@@ -39,6 +39,12 @@ func game() -> Object:
     return gs
 
 
+func contrast(a: Color, b: Color) -> float:
+    var la: float = a.srgb_to_linear().get_luminance()
+    var lb: float = b.srgb_to_linear().get_luminance()
+    return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
+
+
 func put(gs, id: String, x: int, y: int) -> Dictionary:
     for rr in 6:
         for dy in range(-rr, rr + 1):
@@ -205,25 +211,44 @@ func _init() -> void:
             named += 1
     check(named >= 5, "the ovens, furnaces, steelworks, smelter and munitions works have chimneys (%d)" % named)
 
-    # The night glow is a smooth fall-off: bright in the middle, nothing at the edge, never a step.
-    var gimg: Image = NightLights.glow_texture().get_image()
-    var mid: float = gimg.get_pixel(64, 64).a
-    var prev: float = 2.0
-    var smooth_ok: bool = true
-    var worst_step: float = 0.0
-    for x in range(64, 128):
-        var a: float = gimg.get_pixel(x, 64).a
-        smooth_ok = smooth_ok and a <= prev + 0.01
-        if prev <= 1.0:
-            worst_step = maxf(worst_step, prev - a)
-        prev = a
-    check(mid > 0.95 and gimg.get_pixel(127, 64).a < 0.02 and gimg.get_pixel(0, 0).a < 0.02, "the glow is full in the middle and gone at the edge and corners")
-    check(smooth_ok and worst_step < 0.08, "and fades steadily between (largest step %.3f)" % worst_step)
-    check(NightLights.HALO <= 0.35 and NightLights.FURNACE_GLOW <= 0.45, "a lit building's halo is gentle (%.2f), the furnace glow a little stronger (%.2f)" % [NightLights.HALO, NightLights.FURNACE_GLOW])
+    # The night glow: three stacked discs, so its edge stays visible, and gentle.
+    var steps: Array = NightLights.DISC_STEPS
+    var stack: float = 1.0 - pow(1.0 - NightLights.HALO, float(steps.size()))
+    check(steps.size() == 3 and float(steps[0]) == 1.0 and float(steps[1]) < 1.0 and float(steps[2]) < float(steps[1]), "a lit building's halo is three stacked discs: the edge shows and the centre is brighter")
+    check(stack > 0.3 and stack < 0.5, "centre strength %.2f: visible but gentler than before (was about 0.8)" % stack)
+    check(NightLights.FURNACE_GLOW < NightLights.HALO, "the furnace glow is a little quieter than a building's halo")
 
     # Buildings stand a little taller than their tile, on its ground line; mines stay on their deposit.
     check(float(MapView.BODY_SCALE["default"]) > 1.0 and float(MapView.BODY_SCALE["default"]) <= 1.6 and float(MapView.BODY_SCALE["extractor"]) == 1.0, "buildings are drawn %.1f times their tile, mines at their own size" % float(MapView.BODY_SCALE["default"]))
     check(absf(MapView.GROUND_LINE - 58.0 / 64.0) < 0.001, "on the ground line of the pictures (58 of 64)")
+
+    # Contrast: every text colour reads on the paper it is printed on.
+    var pairs := [["INK", Style.INK], ["INK_SOFT", Style.INK_SOFT], ["GOOD_TEXT", Style.GOOD_TEXT], ["WARN_TEXT", Style.WARN_TEXT], ["BAD_TEXT", Style.BAD_TEXT], ["BRASS_TEXT", Style.BRASS_TEXT], ["SELECT", Style.SELECT]]
+    var weak: Array = []
+    for pr in pairs:
+        var on_paper: float = contrast(pr[1], Style.PAPER)
+        var on_button: float = contrast(pr[1], Style.PAPER_DARK)
+        if on_paper < 4.5 or on_button < 3.9:
+            weak.append("%s %.1f/%.1f" % [pr[0], on_paper, on_button])
+    check(weak.is_empty(), "every text colour has at least 4.5:1 on paper and 3.9:1 on a button%s" % ("" if weak.is_empty() else " (weak: " + ", ".join(weak) + ")"))
+    check(contrast(Style.BRASS_LIGHT, Style.IRON_LIGHT) >= 4.5 and contrast(Style.PAPER, Style.IRON) >= 4.5, "and the brass and paper labels read on the iron plates")
+    var raw: Array = []
+    for f in DirAccess.get_files_at("res://ui"):
+        if f.ends_with(".gd") and f != "style.gd":
+            for src_line in FileAccess.get_file_as_string("res://ui/" + f).split("\n"):
+                if ("font_color" in src_line or "_label(" in src_line or "color_override" in src_line) and (" Style.GOOD" in src_line or " Style.WARN" in src_line or " Style.BAD" in src_line or "(Style.GOOD" in src_line or "(Style.WARN" in src_line or "(Style.BAD" in src_line) and not ("GOOD_TEXT" in src_line or "WARN_TEXT" in src_line or "BAD_TEXT" in src_line):
+                    raw.append(f)
+    check(raw.is_empty(), "no text in the interface uses the bright dot colours (they are for dots and bars)%s" % ("" if raw.is_empty() else ": " + ", ".join(raw)))
+
+    # Searchlights off screen.
+    var night = game()
+    night.day = 900
+    var lamp: Dictionary = put(night, "searchlight", 4, 4)
+    lamp["status"] = "lit"
+    lamp["crew_hired"] = 9
+    check(NightLights.is_lit(night, lamp), "(the searchlight is lit)")
+    var src: String = FileAccess.get_file_as_string("res://ui/night_lights.gd")
+    check(src.find("beams.append") < src.find("if not view.encloses(r)"), "a lit searchlight adds its beam before the on-screen test, so zooming in does not lose it")
 
     # Settings and style.
     var path: String = "user://test_look_settings.json"

@@ -33,7 +33,7 @@ func setup(p_state) -> void:
     title.text = "IRON & COAL"
     title.add_theme_font_size_override("font_size", 20)
     title.add_theme_font_override("font", Style.serif())
-    title.add_theme_color_override("font_color", Style.BRASS_DARK)
+    title.add_theme_color_override("font_color", Style.BRASS_TEXT)
     row.add_child(title)
 
     day_label = Label.new()
@@ -100,7 +100,7 @@ func setup(p_state) -> void:
 func refresh(running: bool, speed: int) -> void:
     day_label.text = "Day %d" % state.day
     money_label.text = Style.money(state.money_cents)
-    money_label.add_theme_color_override("font_color", Style.BAD if state.money_cents < 0 else Style.INK)
+    money_label.add_theme_color_override("font_color", Style.BAD_TEXT if state.money_cents < 0 else Style.INK)
     upkeep_label.text = "Upkeep %s/day" % Style.money0(Production.current_upkeep(state))
     upkeep_label.tooltip_text = "What your buildings cost every day in their current state: upkeep of the machines, and wages of the hired workers"
     if Crisis.landed(state) and not state.buildings.is_empty():
@@ -124,7 +124,7 @@ func refresh(running: bool, speed: int) -> void:
         ptext += " · Food %d" % state.food_stored()
     people_label.text = ptext
     var hungry: bool = state.people > 0 and People.food_days(state) < 5
-    people_label.add_theme_color_override("font_color", Style.BAD if hungry else (Style.WARN if short > 0 or int(pt["no_tools"]) > 0 else Style.INK_SOFT))
+    people_label.add_theme_color_override("font_color", Style.BAD_TEXT if hungry else (Style.WARN_TEXT if short > 0 or int(pt["no_tools"]) > 0 else Style.INK_SOFT))
     var tip: Array = ["Every working building needs a crew of workers. Short of workers, it runs in proportion."]
     tip.append("Workers: %d of the %d places filled, %d by your people and %d hired.%s" % [int(pt["yours"]) + int(pt["hired"]), int(pt["needed"]), int(pt["yours"]), int(pt["hired"]), (" %d places empty." % short) if short > 0 else ""])
     tip.append("Hired workers are paid a wage and bring their own tools. Before the landing anyone can be hired; after it fewer come every year, and almost none where your defenses do not reach.")
@@ -139,7 +139,7 @@ func refresh(running: bool, speed: int) -> void:
     var cap: int = state.capacity()
     storage_label.text = "Store %d/%d" % [used, cap]
     var ratio: float = float(used) / float(maxi(1, cap))
-    storage_label.add_theme_color_override("font_color", Style.BAD if ratio >= 1.0 else (Style.WARN if ratio >= 0.9 else Style.INK_SOFT))
+    storage_label.add_theme_color_override("font_color", Style.BAD_TEXT if ratio >= 1.0 else (Style.WARN_TEXT if ratio >= 0.9 else Style.INK_SOFT))
     storage_label.tooltip_text = "Units in store out of the room you have. Mines and factories stop when it is full and you cannot buy more than fits. Warehouses add room."
     play_button.text = "Pause" if running else "Play"
     if speed_buttons.has(speed):

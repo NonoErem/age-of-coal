@@ -51,5 +51,5 @@ func _draw() -> void:
         var len: float = 3.0 if i % 2 == 1 else 4.5
         draw_line(c + Vector2.from_angle(a) * (r - len), c + Vector2.from_angle(a) * r, Style.INK, 1.2)
     var ha: float = angle_of(hour())
-    draw_line(c, c + Vector2.from_angle(ha) * (r - 3.0), Style.BAD if not running else Style.INK, 2.0, true)
+    draw_line(c, c + Vector2.from_angle(ha) * (r - 3.0), Style.BAD_TEXT if not running else Style.INK, 2.0, true)
     draw_circle(c, 2.0, Style.INK)

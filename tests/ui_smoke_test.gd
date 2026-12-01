@@ -31,6 +31,20 @@ func _all_text(node: Node) -> String:
     return out
 
 
+func c_is_text(n: Node) -> bool:
+    return n is Label or n is CheckBox
+
+
+## Does this node sit on a paper panel (or a button or tab) rather than straight on the frame?
+func on_paper(n: Node) -> bool:
+    var p: Node = n.get_parent()
+    while p != null:
+        if p is PanelContainer or p is Panel or p is TabContainer or p is Button or p is PopupPanel:
+            return true
+        p = p.get_parent()
+    return false
+
+
 func check(cond: bool, label: String) -> void:
     if cond:
         print("  ok    ", label)
@@ -262,6 +276,21 @@ func _initialize() -> void:
     check(scene.menu.window_pick.get_item_text(scene.menu.window_pick.selected) == "1920 x 1080" and scene.menu.scale_pick.get_item_text(scene.menu.scale_pick.selected) == "Text 125%" and scene.menu.window_pick.item_count == 4, "the menu has a Display row with the window sizes and text sizes")
     scene.menu.set_display(scene.settings.window, scene.settings.ui_scale)
     check(scene.menu.volume_sliders.size() == 4 and is_equal_approx(scene.menu.volume_sliders["master"].value, scene.settings.volumes["master"]) and scene.menu.mute_check.button_pressed == scene.settings.mute_unfocused, "the menu has a Sound row: Master, Ambience, Effects, Interface, and the background choice")
+    # Text printed straight on the iron frame (not on a paper panel) must be light enough to read there.
+    var on_iron: Array = []
+    var stack: Array = [scene]
+    while not stack.is_empty():
+        var n: Node = stack.pop_back()
+        for kid in n.get_children():
+            stack.append(kid)
+        if c_is_text(n) and str(n.get("text")).strip_edges() != "" and not on_paper(n):
+            var col: Color = n.get_theme_color("font_color")
+            var lg: float = col.srgb_to_linear().get_luminance()
+            var lb: float = Style.IRON.srgb_to_linear().get_luminance()
+            var ratio: float = (maxf(lg, lb) + 0.05) / (minf(lg, lb) + 0.05)
+            if ratio < 4.5:
+                on_iron.append("%s '%s' %.1f" % [n.get_class(), str(n.get("text")).substr(0, 14), ratio])
+    check(on_iron.is_empty(), "text on the iron frame is readable%s" % ("" if on_iron.is_empty() else ": " + ", ".join(on_iron)))
     check(scene.chimneys != null and scene.menu.smoke_check.button_pressed == scene.settings.smoke, "the smoke layer runs with the game, and the menu has its switch")
     scene.menu.smoke_check.button_pressed = false
     check(not scene.settings.smoke and not scene.chimneys.enabled, "switching smoke off in the menu stops it at once")

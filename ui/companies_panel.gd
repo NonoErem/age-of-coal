@@ -50,10 +50,10 @@ static func _sentence(text: String) -> String:
 static func status_color(status: String) -> Color:
     match status:
         "healthy":
-            return Style.GOOD
+            return Style.GOOD_TEXT
         "weakened":
-            return Style.WARN
-    return Style.BAD
+            return Style.WARN_TEXT
+    return Style.BAD_TEXT
 
 
 func _items(items: Dictionary) -> String:
@@ -148,14 +148,14 @@ func _card(id: String) -> PanelContainer:
     v.add_child(_label("Makes %s a day. Uses %s." % [_items(def["outputs"]), _items(def["inputs"]) if not def["inputs"].is_empty() else "nothing it has to buy"], 12))
     if status == "bankrupt":
         if Crisis.rivals_revive(state):
-            v.add_child(_label("Out of business. Investors restart it in about %d days. %s." % [int(r["bankrupt_days"]), _sentence(Companies.effect_text(state, id))], 12, Style.BAD))
+            v.add_child(_label("Out of business. Investors restart it in about %d days. %s." % [int(r["bankrupt_days"]), _sentence(Companies.effect_text(state, id))], 12, Style.BAD_TEXT))
         else:
-            v.add_child(_label("Out of business. Nobody invests during the invasion: it stays closed unless you buy it. %s." % _sentence(Companies.effect_text(state, id)), 12, Style.BAD))
+            v.add_child(_label("Out of business. Nobody invests during the invasion: it stays closed unless you buy it. %s." % _sentence(Companies.effect_text(state, id)), 12, Style.BAD_TEXT))
     else:
         var money_line: String = "Cash %s. Yesterday %s." % [Style.money0(int(r["cash"])), ("a profit of %s" % Style.money0(int(r["profit"]))) if int(r["profit"]) >= 0 else ("a loss of %s" % Style.money0(-int(r["profit"])))]
-        v.add_child(_label(money_line, 12, Style.BAD if int(r["cash"]) < 0 else Style.INK_SOFT))
+        v.add_child(_label(money_line, 12, Style.BAD_TEXT if int(r["cash"]) < 0 else Style.INK_SOFT))
         if status == "weakened":
-            v.add_child(_label("Running at %d%%. %s." % [int(round(s * 100.0)), _sentence(Companies.effect_text(state, id))], 12, Style.WARN))
+            v.add_child(_label("Running at %d%%. %s." % [int(round(s * 100.0)), _sentence(Companies.effect_text(state, id))], 12, Style.WARN_TEXT))
         var depth: String = _depth_text(id)
         if depth != "":
             v.add_child(_label("Makes the market deeper: %s." % depth, 12, Style.INK_SOFT))
@@ -165,7 +165,7 @@ func _card(id: String) -> PanelContainer:
     if owned:
         var left: int = Companies.hold_days_left(state, id)
         var info: String = "Dividends so far %s." % Style.money0(int(r["dividends"]))
-        var sell_info: Label = _label(info, 12, Style.GOOD)
+        var sell_info: Label = _label(info, 12, Style.GOOD_TEXT)
         row.add_child(sell_info)
         var sb := Button.new()
         sb.text = "Click again to sell for %s" % Style.money0(Companies.sell_price(state, id)) if armed == id else "Sell (%s)" % Style.money0(Companies.sell_price(state, id))

@@ -105,7 +105,7 @@ func refresh() -> void:
             text = "%s (%d,%d): deposit exhausted" % [str(def["name"]), int(b["x"]), int(b["y"])]
         var row := HBoxContainer.new()
         row.add_child(Style.icon_rect(ArtLibrary.building_icon(str(b["type"]), 24), 24))
-        var warn_l: Label = _label(text, 13, Style.WARN)
+        var warn_l: Label = _label(text, 13, Style.WARN_TEXT)
         warn_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         warn_l.custom_minimum_size = Vector2(320, 0)
         warn_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -187,11 +187,11 @@ func refresh() -> void:
         if burn < 0:
             if s <= 0:
                 lasts = "out"
-                lasts_color = Style.BAD
+                lasts_color = Style.BAD_TEXT
             else:
                 var days: float = float(s) / float(-burn)
                 lasts = "%.0f days" % days
-                lasts_color = Style.BAD if days < 3.0 else (Style.WARN if days < 7.0 else Style.INK_SOFT)
+                lasts_color = Style.BAD_TEXT if days < 3.0 else (Style.WARN_TEXT if days < 7.0 else Style.INK_SOFT)
         var r := HBoxContainer.new()
         r.add_theme_constant_override("separation", 4)
         r.add_child(Style.icon_rect(ArtLibrary.resource_icon(id, 18), 18, Color.html(str(res[id]["color"]))))
@@ -203,12 +203,12 @@ func refresh() -> void:
         ul.tooltip_text = "Used: " + (", ".join(used_parts) if not used_parts.is_empty() else "nothing")
         r.add_child(ul)
         var before: int = m - u
-        r.add_child(_label("%+d" % before if before != 0 else "0", 13, Style.GOOD if before > 0 else (Style.BAD if before < 0 else Style.INK_SOFT), 46, HORIZONTAL_ALIGNMENT_RIGHT))
+        r.add_child(_label("%+d" % before if before != 0 else "0", 13, Style.GOOD_TEXT if before > 0 else (Style.BAD_TEXT if before < 0 else Style.INK_SOFT), 46, HORIZONTAL_ALIGNMENT_RIGHT))
         var tl: Label = _label("%+d" % t if t != 0 else "0", 13, Style.INK_SOFT, 46, HORIZONTAL_ALIGNMENT_RIGHT)
         tl.mouse_filter = Control.MOUSE_FILTER_PASS
         tl.tooltip_text = "Traded: " + (", ".join(trade_parts) if not trade_parts.is_empty() else "nothing")
         r.add_child(tl)
-        r.add_child(_label("%+d" % change if change != 0 else "0", 13, Style.GOOD if change > 0 else (Style.BAD if change < 0 else Style.INK_SOFT), 46, HORIZONTAL_ALIGNMENT_RIGHT))
+        r.add_child(_label("%+d" % change if change != 0 else "0", 13, Style.GOOD_TEXT if change > 0 else (Style.BAD_TEXT if change < 0 else Style.INK_SOFT), 46, HORIZONTAL_ALIGNMENT_RIGHT))
         var ll: Label = _label(lasts, 12, lasts_color, 50, HORIZONTAL_ALIGNMENT_RIGHT)
         ll.mouse_filter = Control.MOUSE_FILTER_PASS
         ll.tooltip_text = "How long the stock lasts if made - used stays the same and nothing is bought."
@@ -223,11 +223,11 @@ func refresh() -> void:
         tl2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         tl2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         tot.add_child(tl2)
-        var vb: Label = _label("before trade %s" % _signed_money(value_before), 12, Style.GOOD if value_before >= 0.0 else Style.BAD)
+        var vb: Label = _label("before trade %s" % _signed_money(value_before), 12, Style.GOOD_TEXT if value_before >= 0.0 else Style.BAD_TEXT)
         vb.tooltip_text = "What your works added to (or took from) your stock, valued at today's market prices."
         vb.mouse_filter = Control.MOUSE_FILTER_PASS
         tot.add_child(vb)
-        var va: Label = _label("after trade %s" % _signed_money(value_after), 12, Style.GOOD if value_after >= 0.0 else Style.BAD)
+        var va: Label = _label("after trade %s" % _signed_money(value_after), 12, Style.GOOD_TEXT if value_after >= 0.0 else Style.BAD_TEXT)
         va.tooltip_text = "The same after the day's buying, selling and contracts: the money side of those shows in your cash instead."
         va.mouse_filter = Control.MOUSE_FILTER_PASS
         tot.add_child(va)
@@ -245,10 +245,10 @@ func refresh() -> void:
         ["Places to fill (buildings at work)", str(pt["needed"]), Style.INK],
         ["  filled by your people", str(pt["yours"]), Style.INK],
         ["  filled by hired workers (paid a wage)", str(pt["hired"]), Style.INK],
-        ["  empty: those buildings run in proportion", str(pt["empty"]), Style.WARN if int(pt["empty"]) > 0 else Style.INK_SOFT],
+        ["  empty: those buildings run in proportion", str(pt["empty"]), Style.WARN_TEXT if int(pt["empty"]) > 0 else Style.INK_SOFT],
         ["Your people (in shelters, room for %d)" % int(pt["housing"]), str(pt["people"]), Style.INK],
         ["  at work, each wearing out %s of a tool a day" % str(People.tools_per_worker(state)), str(pt["yours"]), Style.INK],
-        ["  idle: no tools", str(pt["no_tools"]), Style.WARN if int(pt["no_tools"]) > 0 else Style.INK_SOFT],
+        ["  idle: no tools", str(pt["no_tools"]), Style.WARN_TEXT if int(pt["no_tools"]) > 0 else Style.INK_SOFT],
         ["  idle: no place to fill", str(pt["no_job"]), Style.INK_SOFT],
     ]
     for pr in prow:
@@ -267,14 +267,14 @@ func refresh() -> void:
         var def2: Dictionary = defs[b["type"]]
         var status2: String = str(b["status"])
         var text2: String
-        var color: Color = Style.GOOD
+        var color: Color = Style.GOOD_TEXT
         match status2:
             "stopped":
                 text2 = "stopped"
                 color = Style.SELECT
             "paused_storage_full":
                 text2 = "storage full"
-                color = Style.WARN
+                color = Style.WARN_TEXT
             "running":
                 if def2["kind"] == "storage":
                     text2 = "+%d room" % int(def2["capacity"])
@@ -283,18 +283,18 @@ func refresh() -> void:
                     text2 = "%d/%d batches" % [int(b["batches"]), int(def2.get("batches_per_day", 1))]
                     if int(def2.get("crew", 0)) > int(b.get("crew_yours", 0)) + int(b.get("crew_hired", 0)):
                         text2 += ", short crew"
-                        color = Style.WARN
+                        color = Style.WARN_TEXT
                 else:
                     text2 = "running"
             "paused_missing_input":
                 text2 = "paused"
-                color = Style.WARN
+                color = Style.WARN_TEXT
             "depleted":
                 text2 = "exhausted"
                 color = Style.INK_SOFT
             "damaged":
                 text2 = "damaged"
-                color = Style.BAD
+                color = Style.BAD_TEXT
             "ready":
                 text2 = "ready"
                 color = Style.INK_SOFT
@@ -302,16 +302,16 @@ func refresh() -> void:
                 text2 = "firing"
             "no_ammo":
                 text2 = "no ammunition"
-                color = Style.WARN
+                color = Style.WARN_TEXT
             "no_crew":
                 text2 = "no crew"
-                color = Style.WARN
+                color = Style.WARN_TEXT
             "no_supplies":
                 text2 = "dark, no coal"
-                color = Style.WARN
+                color = Style.WARN_TEXT
             "unsafe":
                 text2 = "unprotected"
-                color = Style.WARN
+                color = Style.WARN_TEXT
             "lit":
                 text2 = "lit"
             "housing":

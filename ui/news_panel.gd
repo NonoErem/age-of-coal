@@ -64,7 +64,7 @@ func refresh() -> void:
         var days_to: int = int(e["start_day"]) - state.day
         var when: String = "tomorrow" if days_to == 1 else "in %d days" % days_to
         var length: int = int(e["end_day"]) - int(e["start_day"]) + 1
-        box.add_child(_card(e, "Starts %s (day %d) and lasts about %d days. Prices are already drifting." % [when, int(e["start_day"]), length], Style.WARN))
+        box.add_child(_card(e, "Starts %s (day %d) and lasts about %d days. Prices are already drifting." % [when, int(e["start_day"]), length], Style.WARN_TEXT))
 
     box.add_child(HSeparator.new())
     box.add_child(_label("Happening now", 15))
@@ -72,7 +72,7 @@ func refresh() -> void:
         box.add_child(_label("Nothing at the moment.", 13, Style.INK_SOFT))
     for e in me["active"]:
         var left: int = int(e["end_day"]) - state.day + 1
-        box.add_child(_card(e, "Ends after day %d (%d days left)." % [int(e["end_day"]), left], Style.BAD))
+        box.add_child(_card(e, "Ends after day %d (%d days left)." % [int(e["end_day"]), left], Style.BAD_TEXT))
 
     box.add_child(HSeparator.new())
     box.add_child(_label("Recently", 15))

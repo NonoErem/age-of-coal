@@ -233,7 +233,7 @@ func _update_preview() -> void:
         lines.append("It would clash with your rule to %s: keeping more than you would sell buys and sells the same units every day." % _describe(str(clash["kind"]), id, int(clash["level"])))
         warn = true
     preview.text = "\n".join(lines)
-    preview.add_theme_color_override("font_color", Style.WARN if warn else Style.INK)
+    preview.add_theme_color_override("font_color", Style.WARN_TEXT if warn else Style.INK)
     var max_rules: int = int(Rules.settings(state)["max_rules"])
     add_button.disabled = dup or not clash.is_empty() or state.rules.size() >= max_rules
     add_button.tooltip_text = "You can have %d rules at once." % max_rules if state.rules.size() >= max_rules else ""
@@ -288,7 +288,7 @@ func _card(r: Dictionary) -> Control:
     v.add_child(_label(line, 12, Style.INK_SOFT))
     var problem: String = Rules.result_text(str(r["last_result"]))
     if problem != "" and not paused:
-        v.add_child(_label("Last day: %s." % problem, 12, Style.WARN))
+        v.add_child(_label("Last day: %s." % problem, 12, Style.WARN_TEXT))
 
     var p := PanelContainer.new()
     p.add_theme_stylebox_override("panel", Style.box(Style.PAPER_LIGHT, Style.INK_SOFT, 1, 3, 8))

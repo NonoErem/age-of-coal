@@ -54,7 +54,7 @@ func setup(p_state) -> void:
     box.add_child(detail_share)
     detail_event = Label.new()
     detail_event.add_theme_font_size_override("font_size", 12)
-    detail_event.add_theme_color_override("font_color", Style.WARN)
+    detail_event.add_theme_color_override("font_color", Style.WARN_TEXT)
     detail_event.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     detail_event.visible = false
     box.add_child(detail_event)
@@ -115,7 +115,7 @@ func _header_row() -> Control:
     var spacer := Control.new()
     spacer.custom_minimum_size = Vector2(20, 0)
     h.add_child(spacer)
-    var cols: Array = [["Resource", 88, HORIZONTAL_ALIGNMENT_LEFT], ["Stock", 34, HORIZONTAL_ALIGNMENT_RIGHT], ["Buy", 58, HORIZONTAL_ALIGNMENT_RIGHT], ["Sell", 58, HORIZONTAL_ALIGNMENT_RIGHT], ["Last 120 days", 64, HORIZONTAL_ALIGNMENT_CENTER], ["5 days", 46, HORIZONTAL_ALIGNMENT_RIGHT]]
+    var cols: Array = [["Resource", 88, HORIZONTAL_ALIGNMENT_LEFT], ["Stock", 34, HORIZONTAL_ALIGNMENT_RIGHT], ["Buy", 58, HORIZONTAL_ALIGNMENT_RIGHT], ["Sell", 58, HORIZONTAL_ALIGNMENT_RIGHT], ["120 days", 64, HORIZONTAL_ALIGNMENT_CENTER], ["5 days", 46, HORIZONTAL_ALIGNMENT_RIGHT]]
     for c in cols:
         var l: Label = _cell(int(c[1]), int(c[2]), 11)
         l.text = str(c[0])
@@ -164,7 +164,7 @@ func refresh() -> void:
         var touching: Array = MarketEvents.touching(state, id)
         var res_name: String = str(state.data["resources"][id]["name"])
         r["name"].text = res_name + (" !" if not touching.is_empty() else "")
-        r["name"].add_theme_color_override("font_color", Style.WARN if not touching.is_empty() else Style.INK)
+        r["name"].add_theme_color_override("font_color", Style.WARN_TEXT if not touching.is_empty() else Style.INK)
         var tip: Array = []
         for t in touching:
             tip.append(_event_line(t["event"], t["status"], id))
@@ -177,7 +177,7 @@ func refresh() -> void:
         if hist.size() >= 6:
             pct = (float(hist[-1]) / float(hist[-6]) - 1.0) * 100.0
         r["change"].text = "%+.1f%%" % pct
-        r["change"].add_theme_color_override("font_color", Style.GOOD if pct > 0.5 else (Style.BAD if pct < -0.5 else Style.INK_SOFT))
+        r["change"].add_theme_color_override("font_color", Style.GOOD_TEXT if pct > 0.5 else (Style.BAD_TEXT if pct < -0.5 else Style.INK_SOFT))
         var selected: bool = id == selected_id
         r["panel"].add_theme_stylebox_override("panel", Style.box(Style.PAPER_DEEP if selected else Style.PAPER, Style.SELECT if selected else Style.PAPER, 2 if selected else 1, 3, 1))
     var id2: String = selected_id
@@ -191,7 +191,7 @@ func refresh() -> void:
     var share_pct: float = m.share(id2) * 100.0
     var strength: float = m.impact_factor(id2) * 100.0
     detail_share.text = "You are %.1f%% of this market, so your trades move the price at %d%% strength." % [share_pct, int(round(strength))]
-    detail_share.add_theme_color_override("font_color", Style.INK_SOFT if strength < 50.0 else Style.WARN)
+    detail_share.add_theme_color_override("font_color", Style.INK_SOFT if strength < 50.0 else Style.WARN_TEXT)
     detail_share.tooltip_text = "The market trades %d units of this a day. Your presence is what you produce beyond your own needs plus what you trade, averaged over about 10 days. A small company barely moves prices. At a quarter of the market you move them at full strength." % int(m.market_volume(id2))
     var lines: Array = []
     for t in MarketEvents.touching(state, id2):
@@ -246,7 +246,7 @@ func _update_preview() -> void:
     elif cost > state.money_cents:
         why_not = ". Not enough cash"
     buy_preview.text = "Buy %d: %s (avg %s), price rises %.1f%%%s" % [qty, Style.money(cost), Style.money(int(float(cost) / qty)), up, why_not]
-    buy_preview.add_theme_color_override("font_color", Style.INK_SOFT if can_buy else Style.BAD)
+    buy_preview.add_theme_color_override("font_color", Style.INK_SOFT if can_buy else Style.BAD_TEXT)
     buy_button.disabled = not can_buy
 
     var held: int = state.stock(id)
@@ -259,7 +259,7 @@ func _update_preview() -> void:
     elif not can_ship:
         sell_why = ". Shipping limit: only %d more today" % ship
     sell_preview.text = "Sell %d: +%s (avg %s), price falls %.1f%%%s" % [qty, Style.money(revenue), Style.money(int(float(revenue) / qty)), down, sell_why]
-    sell_preview.add_theme_color_override("font_color", Style.INK_SOFT if can_sell else Style.BAD)
+    sell_preview.add_theme_color_override("font_color", Style.INK_SOFT if can_sell else Style.BAD_TEXT)
     sell_button.disabled = not can_sell
 
 

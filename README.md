@@ -293,7 +293,8 @@ and you can still build on any tile (woods and the river do not block yet).
   The road is chosen among many tries to cross head on, so a bridge is never longer than 3 tiles with its approaches; no stretch of road
   runs over bare water (tested).
 - **Buildings** stand a little taller than their tile: drawn 1.4 times its size on the tile's ground line (mines stay at their own size, on their
-  deposit), with a soft shadow to the lower right and, for works, a patch of trampled earth (no more beige square behind the icon). They are drawn
+  deposit), with a soft shadow to the lower right and, for everything but mines, a stone foundation slab with a front edge (no more beige square behind the
+  icon; `FOUNDATION_*` in map_view.gd). They are drawn
   back to front, so a building lower on the map overlaps the one behind it, and their marks (status dot, level bars, crew, damage) are drawn after all
   of them, so nothing hides a mark. Footprints are unchanged: still one tile each. (`BODY_SCALE` in map_view.gd)
 - **Soot**: a soft dark stain round mines (a little), factories (more) and furnace works (most), up to 2.3 tiles out. It stays when a works is
@@ -302,8 +303,14 @@ and you can still build on any tile (woods and the river do not block yet).
   `"smoke": [x, y]` (fractions of the tile) in buildings.json; the wind blows right and a little up. Only works on screen smoke, at most 36
   (the nearest to the middle of the view), and the layer redraws 20 times a second, so a big base costs about 3 ms a frame. Smoke sits under the night,
   so it darkens too. **Menu > Chimney smoke** switches it off (saved in settings.json).
-- **Night glow**: lit buildings have a gentle warm halo, and running furnace works a stronger orange glow that flickers. Both are one smooth
-  radial gradient (full in the middle, nothing at the edge) instead of stacked discs, at 30% and 38% strength (`HALO`, `FURNACE_GLOW` in night_lights.gd).
+- **Night glow**: lit buildings get a warm halo of three stacked discs, so its edge stays visible, at about 0.4 in the middle (the first version was
+  about 0.8; `HALO` in night_lights.gd), and running furnace works a quieter orange glow that flickers (`FURNACE_GLOW`). A searchlight's lit ground
+  is drawn even when the light itself is off screen, so zooming in does not lose it.
+- **Field edges** are faint hedges (40% opacity, thin) so the patchwork reads without outlining every field.
+- **Contrast**: text colours were checked against the paper. The bright GOOD, WARN and BAD colours are for dots and bars only (orange text was 1.9:1 on
+  paper); text uses darker `GOOD_TEXT`, `WARN_TEXT`, `BAD_TEXT` (4.5:1 or better) and `INK_SOFT` was darkened. Build-bar group labels, which sit on the iron frame,
+  are brass-light instead of dark grey. `tests/terrain_test.gd` fails if a text colour is too weak or the interface uses a bright colour for text;
+  `tests/ui_smoke_test.gd` fails if text on the iron frame is hard to read.
 - **Frame** (`ui/style.gd`): iron background, the map in a brass frame, paper panels with brass rims, tabs as iron plates with brass labels,
   and a serif face for titles (Georgia, Palatino, Times, DejaVu Serif, whichever the computer has).
 - Perf probe on the 404-building base (software rendering, so only the comparison counts): the map redraw cost about 10% more with terrain
