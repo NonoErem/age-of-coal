@@ -86,7 +86,7 @@ func refresh() -> void:
         if status == "paused_missing_input":
             text = "%s (%d,%d): paused, missing %s" % [str(def["name"]), int(b["x"]), int(b["y"]), Style.names_text(b["missing"], res)]
         elif status == "paused_storage_full":
-            text = "%s (%d,%d): stopped, storage is full" % [str(def["name"]), int(b["x"]), int(b["y"])]
+            text = "%s (%d,%d): stopped, the store is full or holds its share of this good" % [str(def["name"]), int(b["x"]), int(b["y"])]
         elif status == "damaged" and str(def["kind"]) == "track":
             text = "%s (%d,%d): damaged, the line is cut here until repaired (%d health left)" % [str(def["name"]), int(b["x"]), int(b["y"]), int(b["health"])]
         elif status == "damaged":

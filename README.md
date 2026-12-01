@@ -572,3 +572,8 @@ the warning (strange objects fall from the sky), the first landing, and the coll
 drawn picture (`ui/newspaper_picture.gd`), two articles, a short item, a small advertisement, and a dark box "From your office" with what it
 means for your works. The text is in `data/crisis.json` under `press`; without it the same news comes as a telegram.
 `tools/shot_scenarios.gd` has `paper_warning`, `paper_landing` and `paper_collapse` to see them.
+
+## Storage
+
+Mines fill the store first each day, before standing orders and rules trade at dawn, so a rich coal mine used to leave no room to buy anything else.
+A mine now stops once its good takes half of the store (`mine_share` in balance.json), and still leaves the last tenth for factories (`storage_reserve`).

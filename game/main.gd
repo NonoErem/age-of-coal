@@ -675,7 +675,7 @@ func _log_day() -> void:
             "paused":
                 log_message("%s at (%d, %d) is paused: missing %s." % [name_text, int(e["x"]), int(e["y"]), Style.names_text(e["missing"], res)], "warn")
             "blocked":
-                log_message("%s at (%d, %d) stopped: storage is full." % [name_text, int(e["x"]), int(e["y"])], "warn")
+                log_message("%s at (%d, %d) stopped: the store is full, or holds as much of this good as a mine may fill (half the store). Sell some or build a warehouse." % [name_text, int(e["x"]), int(e["y"])], "warn")
             "resumed":
                 log_message("%s at (%d, %d) is running again." % [name_text, int(e["x"]), int(e["y"])], "good")
             "depleted":

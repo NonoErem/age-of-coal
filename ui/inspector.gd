@@ -208,7 +208,7 @@ func refresh() -> void:
                     lines.append("Deposit exhausted. Demolish it to stop paying upkeep.")
                     detail_label.add_theme_color_override("font_color", Style.WARN_TEXT)
                 "paused_storage_full":
-                    lines.append("Stopped digging: storage is full.")
+                    lines.append("Stopped digging: the store is full, or holds as much of this good as a mine may fill (half the store).")
                     detail_label.add_theme_color_override("font_color", Style.WARN_TEXT)
                 "stopped":
                     lines.append("Stopped by you. Nothing is dug.")

@@ -192,6 +192,13 @@ func storage_reserve() -> int:
     return int(ceil(float(capacity()) * float(data["balance"].get("storage_reserve", 0.0))))
 
 
+## A mine may not fill more than balance.mine_share of the store with one good, so a pile of coal cannot crowd out
+## everything else: the purchases, standing orders and factories that need the space too.
+func mine_room_for(id: String) -> int:
+    var share: float = float(data["balance"].get("mine_share", 1.0))
+    return maxi(0, int(floor(float(capacity()) * share)) - stock(id))
+
+
 func free_space_for_mines() -> int:
     return maxi(0, capacity() - storage_reserve() - stored_units())
 

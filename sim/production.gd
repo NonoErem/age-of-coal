@@ -142,13 +142,14 @@ static func _run_extractor(state, b: Dictionary, def: Dictionary, produced: Dict
     var carry: Dictionary = b["carry"]
     var stuck: bool = false
     for res in outputs:
-        if state.free_space_for_mines() <= 0:
+        var room: int = mini(state.free_space_for_mines(), state.mine_room_for(res))
+        if room <= 0:
             stuck = true  # no room: nothing is dug and nothing piles up
             continue
         # Fractions carry over to the next day, so 5.6 units/day really averages 5.6.
         carry[res] = float(carry.get(res, 0.0)) + float(outputs[res]) * richness * taper * crew
         var possible: int = mini(int(floor(float(carry[res]) + 1e-9)), int(dep["remaining"]))
-        var whole: int = mini(possible, state.free_space_for_mines())
+        var whole: int = mini(possible, room)
         if whole < possible:
             # What does not fit is lost; only the fraction stays.
             carry[res] = maxf(0.0, float(carry[res]) - float(possible - whole))

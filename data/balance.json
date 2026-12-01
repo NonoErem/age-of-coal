@@ -55,5 +55,6 @@
     "max_level": 5000,
     "max_per_day": 500
   },
-  "storage_reserve": 0.1
+  "storage_reserve": 0.1,
+  "mine_share": 0.5
 }

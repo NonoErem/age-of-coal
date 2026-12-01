@@ -30,6 +30,7 @@ func data_with(base_storage: int = 250) -> Dictionary:
     out["balance"]["trend_reversion"] = 0.0
     out["balance"]["base_storage"] = base_storage
     out["balance"]["storage_reserve"] = 0.0   # the mines' reserve has its own checks at the end
+    out["balance"]["mine_share"] = 1.0        # and so has the share one good may take (its own checks)
     out["events"] = gd["events"].duplicate(true)
     out["events"]["chance_per_day"] = 0.0
     out["map"] = gd["map"].duplicate(true)
@@ -117,6 +118,21 @@ func _init() -> void:
     gs.sell("coal", 10)
     gs.advance_day()
     check(gs.buildings[0]["status"] == "running" and gs.stock("coal") == 25 and has_event(gs, "resumed"), "with room again it restarts by itself")
+
+    print("A mine cannot fill the store with one good")
+    gd = data_with(100)
+    gd["balance"]["mine_share"] = 0.5
+    gs = rich(gd)
+    gs.inventory = {}
+    pm = coal_tile(gd)
+    gs.build("coal_mine", pm.x, pm.y)
+    for d in 12:
+        gs.advance_day()
+    check(gs.stock("coal") == 50 and gs.buildings[0]["status"] == "paused_storage_full", "coal stops at half the store (50 of 100)")
+    check(gs.free_space() == 50 and gs.buy("steel", 40)["ok"], "so there is room left to buy something else")
+    gs.sell("coal", 10)
+    gs.advance_day()
+    check(gs.stock("coal") == 50, "selling lets it dig again, up to the same share")
 
     print("A recipe that makes more than it uses")
     gd = data_with(100)
