@@ -46,7 +46,8 @@ func setup(p_state) -> void:
     box.add_theme_constant_override("separation", 2)
     icon_holder.add_child(box)
     title_label = Label.new()
-    title_label.add_theme_font_size_override("font_size", 15)
+    title_label.add_theme_font_size_override("font_size", 16)
+    title_label.add_theme_font_override("font", Style.serif())
     box.add_child(title_label)
     detail_label = Label.new()
     detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

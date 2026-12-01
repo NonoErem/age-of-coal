@@ -9,6 +9,8 @@ const LIT := ["running", "firing", "ready", "lit", "housing", "built"]
 
 var state
 var map_view
+var _animate: bool = false     # true while furnaces glow on screen: the glow flickers, so the layer redraws a few times a second
+var _since: float = 0.0
 
 
 func setup(p_state, p_map_view) -> void:
@@ -24,6 +26,15 @@ func setup(p_state, p_map_view) -> void:
 
 func refresh() -> void:
     queue_redraw()
+
+
+func _process(delta: float) -> void:
+    if not _animate or not is_visible_in_tree():
+        return
+    _since += delta
+    if _since >= 0.12:
+        _since = 0.0
+        queue_redraw()
 
 
 ## Is this building showing its lights tonight?
@@ -43,6 +54,7 @@ func _draw() -> void:
     if state == null or map_view == null or not map_view.is_visible_in_tree():
         return
     var dark: float = Crisis.darkness(state)
+    _animate = false
     if dark <= 0.0:
         return
     var to_me: Transform2D = get_global_transform().affine_inverse() * map_view.get_global_transform()
@@ -60,6 +72,12 @@ func _draw() -> void:
         var def: Dictionary = state.data["buildings"][b["type"]]
         if str(def["kind"]) == "light" and str(b["status"]) == "lit":
             beams.append([int(b["x"]), int(b["y"]), int(def["range"])])
+        # Furnaces and ovens glow orange through the night, flickering.
+        if str(def.get("sound", "")) == "furnace" and str(b["status"]) == "running":
+            _animate = true
+            var flick: float = 0.8 + 0.2 * sin(float(Time.get_ticks_msec()) * 0.011 + float(int(b["uid"]) * 7)) * sin(float(Time.get_ticks_msec()) * 0.0037 + float(b["uid"]))
+            for k in [1.0, 0.7, 0.45]:
+                draw_circle(c + Vector2(0, -tile * 0.1), tile * 1.05 * k, Color(0.55, 0.22, 0.04, 0.16 * dark * flick))
         # A soft warm glow around the building, then its windows.
         for k in [1.0, 0.72, 0.48]:
             draw_circle(c, tile * 0.62 * k, Color(0.42, 0.28, 0.10, 0.42 * dark))

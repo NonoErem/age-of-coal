@@ -33,6 +33,7 @@ const Telegram = preload("res://ui/telegram.gd")
 const NightOverlay = preload("res://ui/night_overlay.gd")
 const NightLights = preload("res://ui/night_lights.gd")
 const Audio = preload("res://game/audio.gd")
+const Chimneys = preload("res://ui/chimneys.gd")
 
 const SPEEDS := [1, 2, 4]
 
@@ -57,6 +58,7 @@ var telegram
 var night
 var night_lights
 var audio
+var chimneys
 var map_view
 var inspector
 var build_bar
@@ -99,7 +101,7 @@ func _welcome() -> void:
 func _build_ui() -> void:
     theme = Style.make_theme()
     var desk := ColorRect.new()
-    desk.color = Style.DESK
+    desk.color = Style.IRON
     desk.set_anchors_preset(Control.PRESET_FULL_RECT)
     desk.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(desk)
@@ -136,7 +138,7 @@ func _build_ui() -> void:
     middle.add_child(left)
     var map_panel := PanelContainer.new()
     map_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    map_panel.add_theme_stylebox_override("panel", Style.box(Style.PAPER_LIGHT, Style.INK, 1, 3, 4))
+    map_panel.add_theme_stylebox_override("panel", Style.box(Style.IRON_LIGHT, Style.BRASS, 3, 3, 5))
     left.add_child(map_panel)
     map_view = MapView.new()
     map_view.setup(state)
@@ -208,7 +210,11 @@ func _build_ui() -> void:
     map_view.fold_toggled.connect(set_folded)
     folded = false
 
-    # Night falls over the game screen, but not over the menu and telegrams.
+    # Smoke rises above the map, and night falls over the game screen (smoke included), but not over the menu and telegrams.
+    chimneys = Chimneys.new()
+    chimneys.setup(state, map_view)
+    chimneys.enabled = settings.smoke
+    add_child(chimneys)
     night = NightOverlay.new()
     night.strength = settings.night
     night.setup(state)
@@ -230,6 +236,7 @@ func _build_ui() -> void:
     menu.display_changed.connect(change_display)
     menu.night_changed.connect(change_night)
     menu.volume_changed.connect(change_volume)
+    menu.smoke_changed.connect(change_smoke)
     menu.mute_unfocused_changed.connect(change_mute_unfocused)
     menu.quit_requested.connect(func() -> void: get_tree().quit())
     add_child(menu)
@@ -278,6 +285,13 @@ func change_volume(bus: String, value: float) -> void:
     settings.save_to()
 
 
+func change_smoke(on: bool) -> void:
+    settings.smoke = on
+    chimneys.enabled = on
+    chimneys.queue_redraw()
+    settings.save_to()
+
+
 func change_mute_unfocused(on: bool) -> void:
     settings.mute_unfocused = on
     audio.apply_volumes()
@@ -299,7 +313,7 @@ func change_display(window_key: String, ui_scale: float) -> void:
 
 func open_menu() -> void:
     menu.set_display(settings.window, settings.ui_scale, settings.night)
-    menu.set_sound(settings.volumes, settings.mute_unfocused)
+    menu.set_sound(settings.volumes, settings.mute_unfocused, settings.smoke)
     menu.save_dir = save_dir
     menu.open(state.day > 1 or not state.buildings.is_empty())
 

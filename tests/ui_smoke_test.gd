@@ -262,6 +262,11 @@ func _initialize() -> void:
     check(scene.menu.window_pick.get_item_text(scene.menu.window_pick.selected) == "1920 x 1080" and scene.menu.scale_pick.get_item_text(scene.menu.scale_pick.selected) == "Text 125%" and scene.menu.window_pick.item_count == 4, "the menu has a Display row with the window sizes and text sizes")
     scene.menu.set_display(scene.settings.window, scene.settings.ui_scale)
     check(scene.menu.volume_sliders.size() == 4 and is_equal_approx(scene.menu.volume_sliders["master"].value, scene.settings.volumes["master"]) and scene.menu.mute_check.button_pressed == scene.settings.mute_unfocused, "the menu has a Sound row: Master, Ambience, Effects, Interface, and the background choice")
+    check(scene.chimneys != null and scene.menu.smoke_check.button_pressed == scene.settings.smoke, "the smoke layer runs with the game, and the menu has its switch")
+    scene.menu.smoke_check.button_pressed = false
+    check(not scene.settings.smoke and not scene.chimneys.enabled, "switching smoke off in the menu stops it at once")
+    scene.change_smoke(true)
+    check(scene.chimneys.enabled, "and back on")
     var amb_was: float = scene.settings.volumes["ambience"]
     scene.menu.volume_sliders["ambience"].value = 0.25
     check(is_equal_approx(scene.settings.volumes["ambience"], 0.25) and absf(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Ambience")) - linear_to_db(0.25)) < 0.01, "moving a slider changes that sound at once")

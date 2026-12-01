@@ -3,6 +3,11 @@ extends RefCounted
 ## Also the small formatting helpers every screen shares.
 
 const DESK := Color("8f8469")
+const IRON := Color("2a2724")          # the frame round the game: iron and dark wood
+const IRON_LIGHT := Color("423c35")
+const BRASS := Color("b9923f")         # rims and labels
+const BRASS_DARK := Color("86692c")
+const BRASS_LIGHT := Color("e3c97f")
 const PAPER := Color("cdc3aa")
 const PAPER_LIGHT := Color("ddd4bc")
 const PAPER_DARK := Color("bcb197")
@@ -93,6 +98,14 @@ static func box(bg: Color, border: Color = INK, border_w: int = 1, radius: int =
     return sb
 
 
+## A period serif for titles. Falls back to whatever serif the computer has.
+static func serif() -> SystemFont:
+    var f := SystemFont.new()
+    f.font_names = PackedStringArray(["Georgia", "Palatino Linotype", "Book Antiqua", "Times New Roman", "DejaVu Serif", "Liberation Serif", "serif"])
+    f.font_weight = 700
+    return f
+
+
 static func mono() -> SystemFont:
     var f := SystemFont.new()
     f.font_names = PackedStringArray(["Consolas", "Menlo", "DejaVu Sans Mono", "monospace"])
@@ -117,28 +130,29 @@ static func make_theme() -> Theme:
             t.set_color(c, type_name, INK)
         t.set_color("font_disabled_color", type_name, INK_SOFT)
 
-    t.set_stylebox("panel", "PanelContainer", box(PAPER, INK, 1, 3, 8))
+    t.set_stylebox("panel", "PanelContainer", box(PAPER, BRASS_DARK, 2, 3, 8))
 
-    var tab_sel: StyleBoxFlat = box(PAPER, INK, 1, 3, 6)
+    var tab_sel: StyleBoxFlat = box(PAPER, BRASS_DARK, 2, 3, 6)
     tab_sel.content_margin_left = 6
     tab_sel.content_margin_right = 6
     tab_sel.corner_radius_bottom_left = 0
     tab_sel.corner_radius_bottom_right = 0
-    var tab_un: StyleBoxFlat = box(PAPER_DEEP, INK, 1, 3, 6)
+    var tab_un: StyleBoxFlat = box(IRON_LIGHT, BRASS_DARK, 1, 3, 6)
     tab_un.content_margin_left = 6
     tab_un.content_margin_right = 6
     tab_un.corner_radius_bottom_left = 0
     tab_un.corner_radius_bottom_right = 0
     var tab_hover: StyleBoxFlat = tab_un.duplicate()
-    tab_hover.bg_color = PAPER_DARK
+    tab_hover.bg_color = IRON
+    tab_hover.border_color = BRASS
     t.set_stylebox("tab_selected", "TabContainer", tab_sel)
     t.set_stylebox("tab_unselected", "TabContainer", tab_un)
     t.set_stylebox("tab_hovered", "TabContainer", tab_hover)
     t.set_stylebox("tab_focus", "TabContainer", StyleBoxEmpty.new())
-    t.set_stylebox("panel", "TabContainer", box(PAPER, INK, 1, 3, 8))
+    t.set_stylebox("panel", "TabContainer", box(PAPER, BRASS_DARK, 2, 3, 8))
     t.set_color("font_selected_color", "TabContainer", INK)
-    t.set_color("font_unselected_color", "TabContainer", INK_SOFT)
-    t.set_color("font_hovered_color", "TabContainer", INK)
+    t.set_color("font_unselected_color", "TabContainer", BRASS_LIGHT)
+    t.set_color("font_hovered_color", "TabContainer", Color("f3e3b0"))
 
     var field: StyleBoxFlat = box(PAPER_LIGHT, INK, 1, 2, 4)
     var field_focus: StyleBoxFlat = box(PAPER_LIGHT, SELECT, 2, 2, 4)

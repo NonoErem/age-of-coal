@@ -10,6 +10,7 @@ const Survey = preload("res://sim/survey.gd")
 const Crisis = preload("res://sim/crisis.gd")
 const Production = preload("res://sim/production.gd")
 const Rails = preload("res://sim/rails.gd")
+const Terrain = preload("res://game/terrain.gd")
 
 signal tile_clicked(x: int, y: int)
 signal cancel_requested()
@@ -40,6 +41,10 @@ var _zoom_row: HBoxContainer
 var cover_button: Button
 var problems_button: Button
 var fold_button: Button
+var land: Dictionary = {}                 # the landscape (game/terrain.gd), made on the first draw
+var land_tex: Texture2D
+var soot_tex: Texture2D
+var _soot_sig: Array = []
 var show_problems: bool = false           # ring every building with something wrong, dim the rest
 signal fold_toggled(on: bool)
 
@@ -358,8 +363,10 @@ func _draw() -> void:
     var map_rect := Rect2(origin, Vector2(cells.x * tile, cells.y * tile))
     var vis: Rect2i = visible_range()
 
-    draw_rect(map_rect, Style.PAPER_LIGHT)
+    _ensure_land()
+    draw_texture_rect(land_tex, map_rect, false)
     _draw_ground(vis)
+    _draw_soot(map_rect)
     # No grid in play, for a clearer map; a faint one only while placing a building or a survey, to aim by.
     if tool_id != "" or survey_level > 0:
         for x in range(vis.position.x, vis.end.x + 1):
@@ -447,7 +454,17 @@ func _draw_minimap() -> void:
     var k: float = r.size.x / float(cells.x)
     draw_rect(r.grow(3), Color(Style.PAPER, 0.94))
     draw_rect(r.grow(3), Style.INK, false, 1.5)
-    draw_rect(r, Style.PAPER_LIGHT)
+    _ensure_land()
+    draw_texture_rect(land_tex, r, false)
+    var river_pts := PackedVector2Array()
+    for p in land["river"]:
+        river_pts.append(r.position + p * k)
+    draw_polyline(river_pts, Color("5f8796"), 2.0, true)
+    for road in land["roads"]:
+        var road_pts := PackedVector2Array()
+        for p in road:
+            road_pts.append(r.position + p * k)
+        draw_polyline(road_pts, Color("8a7350"), 1.0, true)
     for id in state.revealed_deposit_ids():
         var d: Dictionary = state.data["map"]["deposits"][id]
         var col: Color = Color.html(str(state.data["resources"][d["resource"]]["color"]))
@@ -464,21 +481,124 @@ func _draw_minimap() -> void:
     draw_rect(vr.intersection(r), Style.SELECT, false, 1.5)
 
 
-## Light pencil hatching on empty ground, different on every tile but the same every time.
+## The land is made on first use (a quarter of a second) and kept.
+func _ensure_land() -> void:
+    if land.is_empty():
+        land = Terrain.of(state.data["map"])
+        land_tex = Terrain.base_texture(land)
+
+
+## Soot round the mines and works: a soft dark stain, redrawn only when buildings come or go.
+func _draw_soot(map_rect: Rect2) -> void:
+    var sig: Array = [state.next_uid, state.buildings.size(), state._load_count]
+    if soot_tex == null or sig != _soot_sig:
+        _soot_sig = sig
+        soot_tex = Terrain.soot_texture(Terrain.soot(state, int(land["w"]), int(land["h"])), int(land["w"]), int(land["h"]))
+    draw_texture_rect(soot_tex, map_rect, false)
+
+
+func _tile_free(x: int, y: int) -> bool:
+    return state.deposit_id_at(x, y) == "" and state.building_at(x, y).is_empty()
+
+
+## The river, the roads and the little things that make a tile a field, a wood, a hill or a meadow.
 func _draw_ground(vis: Rect2i) -> void:
+    var tl: float = float(tile)
+    _draw_river()
+    for road in land["roads"]:
+        var pts := PackedVector2Array()
+        for p in road:
+            pts.append(origin + p * tl)
+        draw_polyline(pts, Color("8a7350"), maxf(3.0, tl * 0.2) + 2.0, true)
+        draw_polyline(pts, Color("b09670"), maxf(3.0, tl * 0.2), true)
+    var detail: bool = tile >= 18
     for y in range(vis.position.y, vis.end.y):
         for x in range(vis.position.x, vis.end.x):
-            if state.deposit_id_at(x, y) != "" or not state.building_at(x, y).is_empty():
+            if not _tile_free(x, y):
                 continue
-            var h: int = (x * 73856093 ^ y * 19349663) & 0x7fffffff
-            if h % 100 < 38:
-                var r: Rect2 = _tile_rect(x, y)
-                var ox: float = float((h >> 8) % 100) / 100.0 * tile * 0.45 + tile * 0.12
-                var oy: float = float((h >> 16) % 100) / 100.0 * tile * 0.45 + tile * 0.12
-                var len: float = tile * 0.22
-                var col := Color(Style.PAPER_DEEP, 0.75)
-                draw_line(r.position + Vector2(ox, oy + len), r.position + Vector2(ox + len, oy), col, 1.0)
-                draw_line(r.position + Vector2(ox + len * 0.5, oy + len * 1.3), r.position + Vector2(ox + len * 1.5, oy + len * 0.3), col, 1.0)
+            var r: Rect2 = _tile_rect(x, y)
+            var k: int = Terrain.kind_at(land, x, y)
+            var h: int = Terrain.hash2(x, y, 4)
+            match k:
+                Terrain.FIELD:
+                    _draw_field(x, y, r, h, detail)
+                Terrain.WOOD:
+                    _draw_trees(r, h, detail)
+                Terrain.HILL:
+                    _draw_hill(r, h, detail)
+                _:
+                    if h % 100 < 30 and detail:
+                        var o: Vector2 = r.position + Vector2(float((h >> 8) % 100) / 100.0, float((h >> 16) % 100) / 100.0) * tl * 0.7 + Vector2(tl * 0.15, tl * 0.2)
+                        var col := Color("6f8a52", 0.7)
+                        draw_line(o, o + Vector2(-tl * 0.07, -tl * 0.16), col, 1.0)
+                        draw_line(o, o + Vector2(0, -tl * 0.2), col, 1.0)
+                        draw_line(o, o + Vector2(tl * 0.07, -tl * 0.15), col, 1.0)
+
+
+func _draw_river() -> void:
+    var line: PackedVector2Array = land["river"]
+    if line.size() < 2:
+        return
+    var pts := PackedVector2Array()
+    for p in line:
+        pts.append(origin + p * float(tile))
+    draw_polyline(pts, Color("5f8796"), tile * 0.78 + 3.0, true)
+    draw_polyline(pts, Color("86adbb"), tile * 0.78, true)
+    # a lighter thread of current down the middle
+    draw_polyline(pts, Color("b5d0d8", 0.6), maxf(1.5, tile * 0.1), true)
+
+
+func _draw_field(x: int, y: int, r: Rect2, h: int, detail: bool) -> void:
+    var parcel: int = Terrain.hash2(x / 4, y / 3, 6)
+    var horizontal: bool = parcel % 2 == 0
+    var col := Color("a58f4f", 0.55)
+    if detail:
+        for i in 4:
+            var f: float = (float(i) + 0.5) / 4.0
+            if horizontal:
+                draw_line(r.position + Vector2(2, r.size.y * f), r.position + Vector2(r.size.x - 2, r.size.y * f), col, 1.0)
+            else:
+                draw_line(r.position + Vector2(r.size.x * f, 2), r.position + Vector2(r.size.x * f, r.size.y - 2), col, 1.0)
+    # hedges along the edge of a field
+    var hedge := Color("5d7a47", 0.9)
+    var w: float = maxf(1.5, tile * 0.06)
+    if Terrain.kind_at(land, x - 1, y) != Terrain.FIELD and x > 0:
+        draw_line(r.position, r.position + Vector2(0, r.size.y), hedge, w)
+    if Terrain.kind_at(land, x + 1, y) != Terrain.FIELD and x < int(land["w"]) - 1:
+        draw_line(r.position + Vector2(r.size.x, 0), r.end, hedge, w)
+    if Terrain.kind_at(land, x, y - 1) != Terrain.FIELD and y > 0:
+        draw_line(r.position, r.position + Vector2(r.size.x, 0), hedge, w)
+    if Terrain.kind_at(land, x, y + 1) != Terrain.FIELD and y < int(land["h"]) - 1:
+        draw_line(r.position + Vector2(0, r.size.y), r.end, hedge, w)
+
+
+func _draw_trees(r: Rect2, h: int, detail: bool) -> void:
+    var n: int = 1 + h % 3
+    for i in n:
+        var hh: int = Terrain.hash2(h, i, 8)
+        var c: Vector2 = r.position + Vector2(0.2 + 0.6 * float(hh % 100) / 100.0, 0.25 + 0.55 * float((hh >> 8) % 100) / 100.0) * float(tile)
+        var rad: float = tile * (0.15 + 0.09 * float((hh >> 16) % 100) / 100.0)
+        draw_circle(c + Vector2(rad * 0.2, rad * 0.25), rad, Color(Style.INK, 0.18))
+        draw_circle(c, rad, Color("4f7048"))
+        if detail:
+            draw_circle(c + Vector2(-rad * 0.3, -rad * 0.3), rad * 0.5, Color("6f9259"))
+            draw_arc(c, rad, 0.0, TAU, 14, Color(Style.INK, 0.5), 1.0, true)
+
+
+func _draw_hill(r: Rect2, h: int, detail: bool) -> void:
+    if not detail:
+        return
+    if h % 5 == 0:
+        return   # not every hill tile is marked: the contours come in patches
+    var c: Vector2 = r.get_center() + Vector2(float(h % 9) - 4.0, float((h >> 4) % 9) - 4.0) * tile * 0.05
+    var col := Color("8d7b58", 0.6)
+    var big: float = tile * (0.24 + 0.16 * float((h >> 9) % 10) / 10.0)
+    var a0: float = PI * (1.05 + 0.1 * float((h >> 13) % 4) / 4.0)
+    draw_arc(c + Vector2(0, tile * 0.12), big, a0, a0 + PI * 0.8, 12, col, 1.2, true)
+    if h % 2 == 0:
+        draw_arc(c + Vector2(0, tile * 0.12), big * 0.55, a0 + 0.1, a0 + PI * 0.7, 10, col, 1.2, true)
+    if h % 3 == 0:
+        draw_circle(c + Vector2(tile * 0.22, tile * 0.22), tile * 0.05, Color("8d7b58", 0.8))
 
 
 ## Ground that has been surveyed is tinted blue: a little for a shallow survey, more for a deep one.

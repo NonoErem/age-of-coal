@@ -1,0 +1,200 @@
+extends SceneTree
+## The look of the land: terrain, soot and chimney smoke (game/terrain.gd, ui/chimneys.gd). Pictures cannot be heard or seen here,
+## so this checks what makes them right: the land is always the same, the useful places are clear, soot and smoke follow the works.
+## godot --headless --path . -s tests/terrain_test.gd
+
+const DataLoader = preload("res://sim/data_loader.gd")
+const GameState = preload("res://sim/game_state.gd")
+const Terrain = preload("res://game/terrain.gd")
+const Chimneys = preload("res://ui/chimneys.gd")
+const Settings = preload("res://game/settings.gd")
+const Style = preload("res://ui/style.gd")
+
+var checks: int = 0
+var failures: int = 0
+
+
+func check(cond: bool, label: String) -> void:
+    checks += 1
+    if cond:
+        print("  ok    " + label)
+    else:
+        failures += 1
+        print("  FAIL  " + label)
+
+
+func game() -> Object:
+    var d: Dictionary = DataLoader.load_game_data()
+    d["events"]["chance_per_day"] = 0.0
+    d["crisis"]["aliens"]["spawn_base"] = 0.0
+    d["companies"]["take_contracts"] = false
+    d["balance"]["base_storage"] = 100000
+    DataLoader.relax(d)
+    var gs = GameState.new(d, 7)
+    gs.money_cents = 1000000000
+    for k in ["coal", "iron_ore", "steel", "tools", "machinery", "copper_ingot", "limestone", "munitions", "coke", "pig_iron"]:
+        gs.inventory[k] = 500
+    return gs
+
+
+func put(gs, id: String, x: int, y: int) -> Dictionary:
+    for rr in 6:
+        for dy in range(-rr, rr + 1):
+            for dx in range(-rr, rr + 1):
+                if gs.check_placement(id, x + dx, y + dy) == "":
+                    if gs.build(id, x + dx, y + dy)["ok"]:
+                        return gs.building_at(x + dx, y + dy)
+    return {}
+
+
+func _init() -> void:
+    print("Look: terrain, soot, smoke")
+    var gs = game()
+    var map: Dictionary = gs.data["map"]
+    var land: Dictionary = Terrain.of(map)
+    var w: int = int(map["width"])
+    var h: int = int(map["height"])
+    check(int(land["w"]) == w and int(land["h"]) == h and (land["kinds"] as PackedByteArray).size() == w * h, "the land has one kind of ground for each of the %d x %d tiles" % [w, h])
+    var again: Dictionary = Terrain._make(map)
+    check(again["kinds"] == land["kinds"] and again["river"] == land["river"] and again["roads"].size() == land["roads"].size() and again["roads"][0] == land["roads"][0], "the land is the same every time it is made")
+    var counts := [0, 0, 0, 0]
+    for k in land["kinds"]:
+        counts[int(k)] += 1
+    var share_ok: bool = true
+    for c in counts:
+        share_ok = share_ok and c > w * h * 0.04
+    check(share_ok, "meadows, fields, woods and hills all appear, none negligible (%s tiles)" % str(counts))
+    check(counts[Terrain.MEADOW] > w * h * 0.25, "and meadow is still common enough to read as open ground")
+
+    # Useful places stay clear.
+    var bad: Array = []
+    for d in Terrain.entries(map["deposits"]):
+        for dy in range(-1, 2):
+            for dx in range(-1, 2):
+                if Terrain.kind_at(land, int(d["x"]) + dx, int(d["y"]) + dy) != Terrain.MEADOW:
+                    bad.append("%d,%d" % [int(d["x"]), int(d["y"])])
+    check(bad.is_empty(), "no wood, hill or field on or next to a deposit%s" % ("" if bad.is_empty() else ": " + ", ".join(bad)))
+    var sv: Array = map["start_view"]
+    var start_ok: bool = true
+    for dy in range(-Terrain.START_CLEAR, Terrain.START_CLEAR + 1):
+        for dx in range(-Terrain.START_CLEAR, Terrain.START_CLEAR + 1):
+            var kd: int = Terrain.kind_at(land, int(sv[0]) + dx, int(sv[1]) + dy)
+            start_ok = start_ok and kd != Terrain.WOOD and kd != Terrain.HILL
+    check(start_ok, "no wood or hill where you start")
+    var obs: Array = Terrain.obstacles(map)
+    var rc: float = Terrain.clearance(land["river"], obs)
+    check(land["river"].size() > 10 and rc >= 0.9, "the river crosses the map and keeps %.1f tiles from deposits, gates and the start" % rc)
+    var line: PackedVector2Array = land["river"]
+    check(is_equal_approx(line[0].y, 0.0) and is_equal_approx(line[line.size() - 1].y, float(h)), "from the top edge to the bottom edge")
+    check(land["roads"].size() >= 2 and (land["roads"][0] as PackedVector2Array).size() > 10, "a main road and a branch from the north gate")
+    var inside: bool = true
+    for road in land["roads"]:
+        for p in road:
+            inside = inside and p.x >= -0.5 and p.x <= float(w) + 0.5 and p.y >= -0.5 and p.y <= float(h) + 0.5
+    check(inside, "roads stay on the map")
+    check(Terrain.kind_at(land, -1, 0) == Terrain.MEADOW and Terrain.kind_at(land, w, h) == Terrain.MEADOW, "outside the map counts as meadow")
+    var tex: ImageTexture = Terrain.base_texture(land)
+    check(tex.get_width() == w * Terrain.CELL and tex.get_height() == h * Terrain.CELL, "the base picture is %d x %d pixels" % [tex.get_width(), tex.get_height()])
+    var colour_ok: bool = true
+    var img: Image = tex.get_image()
+    for k in 50:
+        var c: Color = img.get_pixel((k * 37) % img.get_width(), (k * 53) % img.get_height())
+        colour_ok = colour_ok and c.g > 0.35 and c.g < 0.95 and c.r < 0.95
+    check(colour_ok, "and its colours stay in the paper palette")
+
+    # Soot.
+    var s0: PackedFloat32Array = Terrain.soot(gs, w, h)
+    var none: bool = true
+    for v in s0:
+        none = none and v == 0.0
+    check(none, "no works, no soot")
+    var oven: Dictionary = put(gs, "coke_oven", 9, 7)
+    var shelter: Dictionary = put(gs, "shelter", 30, 20)
+    var s1: PackedFloat32Array = Terrain.soot(gs, w, h)
+    var ox: int = int(oven["x"])
+    var oy: int = int(oven["y"])
+    check(s1[oy * w + ox] > 0.4 and s1[oy * w + ox + 1] > 0.0 and s1[oy * w + ox + 1] < s1[oy * w + ox], "an oven darkens its own tile most, and a little less beside it (%.2f, %.2f)" % [s1[oy * w + ox], s1[oy * w + ox + 1]])
+    check(s1[oy * w + minf(ox + 4, w - 1)] == 0.0 and s1[int(shelter["y"]) * w + int(shelter["x"])] == 0.0, "none far away, and none round a shelter")
+    var s_oven: float = s1[oy * w + ox]
+    var mine: Dictionary = put(gs, "coal_mine", 3, 3)
+    var s2: PackedFloat32Array = Terrain.soot(gs, w, h)
+    var mine_soot: float = s2[int(mine["y"]) * w + int(mine["x"])]
+    check(mine_soot > 0.0 and mine_soot < s_oven, "a mine stains the ground less than a furnace works (%.2f against %.2f)" % [mine_soot, s_oven])
+    for k in 6:
+        put(gs, "coke_oven", 9, 7)
+    var capped: bool = true
+    for v in Terrain.soot(gs, w, h):
+        capped = capped and v <= 1.0
+    check(capped, "soot never goes past 1 however many works crowd together")
+    var gs2 = game()
+    var ow: Dictionary = put(gs2, "coke_oven", 9, 7)
+    gs2.set_building_stopped(int(ow["uid"]), true)
+    check(Terrain.soot(gs2, w, h)[int(ow["y"]) * w + int(ow["x"])] > 0.0, "a stopped works keeps its soot: the land remembers")
+    check(Terrain.soot_texture(s1, w, h).get_width() == w, "the soot picture has a pixel for each tile")
+
+    # Smoke.
+    var gs3 = game()
+    var spot: Dictionary = put(gs3, "coke_oven", 9, 7)
+    var shop: Dictionary = put(gs3, "workshop", 11, 7)
+    var far_oven: Dictionary = put(gs3, "coke_oven", 30, 18)
+    for d in 3:
+        gs3.advance_day()
+    check(str(gs3.building_at(int(spot["x"]), int(spot["y"]))["status"]) == "running", "(the oven runs)")
+    var ch: Array = Chimneys.chimneys(gs3, Rect2i())
+    var uids: Array = []
+    for e in ch:
+        uids.append(int(e["seed"]))
+    check(uids.has(int(spot["uid"])) and not uids.has(int(shop["uid"])), "a running oven smokes, a workshop has no chimney")
+    var near_view: Array = Chimneys.chimneys(gs3, Rect2i(5, 3, 12, 8))
+    check(near_view.size() == 1 and int(near_view[0]["seed"]) == int(spot["uid"]), "only the chimneys on screen smoke")
+    gs3.set_building_stopped(int(spot["uid"]), true)
+    gs3.set_building_stopped(int(far_oven["uid"]), true)
+    check(Chimneys.chimneys(gs3, Rect2i()).is_empty(), "a stopped works does not smoke")
+    var gs4 = game()
+    for k in 60:
+        put(gs4, "coke_oven", 3 + (k % 12) * 3, 2 + (k / 12) * 4)
+    for d in 3:
+        for b in gs4.buildings:
+            gs4.inventory["coal"] = 9999
+        gs4.advance_day()
+    var many: Array = Chimneys.chimneys(gs4, Rect2i())
+    check(many.size() <= Chimneys.MAX_EMITTERS, "never more than %d chimneys smoke at once (%d works)" % [Chimneys.MAX_EMITTERS, gs4.buildings.size()])
+    var sorted_ok: bool = true
+    for i in range(1, many.size()):
+        sorted_ok = sorted_ok and float(many[i - 1]["d"]) <= float(many[i]["d"])
+    check(sorted_ok, "the ones nearest the middle of the view are kept")
+    var fade_ok: bool = true
+    var prev_y: float = -1.0
+    var prev_r: float = 0.0
+    for i in 11:
+        var p: Dictionary = Chimneys.puff(float(i) / 10.0, 5, 0)
+        fade_ok = fade_ok and float(p["dy"]) >= prev_y and float(p["radius"]) >= prev_r and float(p["alpha"]) >= 0.0 and float(p["alpha"]) <= 1.0
+        prev_y = float(p["dy"])
+        prev_r = float(p["radius"])
+    check(fade_ok and float(Chimneys.puff(1.0, 5, 0)["alpha"]) == 0.0 and float(Chimneys.puff(0.0, 5, 0)["alpha"]) == 0.0, "a puff rises and spreads, fades out by the end, and starts faint")
+    var all_spots: bool = true
+    for id in gs3.data["buildings"]:
+        var def: Dictionary = gs3.data["buildings"][id]
+        if def.has("smoke"):
+            var sm: Array = def["smoke"]
+            all_spots = all_spots and sm.size() == 2 and float(sm[0]) >= 0.0 and float(sm[0]) <= 1.0 and float(sm[1]) >= 0.0 and float(sm[1]) <= 1.0 and str(def["kind"]) == "factory"
+    check(all_spots, "every chimney spot in buildings.json lies inside its tile, on a factory")
+    var named: int = 0
+    for id in gs3.data["buildings"]:
+        if gs3.data["buildings"][id].has("smoke"):
+            named += 1
+    check(named >= 5, "the ovens, furnaces, steelworks, smelter and munitions works have chimneys (%d)" % named)
+
+    # Settings and style.
+    var path: String = "user://test_look_settings.json"
+    var st = Settings.new()
+    check(st.smoke, "smoke is on by default")
+    st.smoke = false
+    st.save_to(path)
+    check(not Settings.load_from(path).smoke, "turning it off is saved")
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+    var brass_ok: bool = Style.BRASS.get_luminance() > Style.IRON.get_luminance() * 2.0 and Style.BRASS_LIGHT.get_luminance() > Style.IRON_LIGHT.get_luminance() * 3.0
+    check(brass_ok, "brass labels stand out from the iron frame")
+
+    print("%d checks, %d failed" % [checks, failures])
+    quit(1 if failures > 0 else 0)

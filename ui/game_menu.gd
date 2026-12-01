@@ -14,6 +14,7 @@ signal quit_requested()
 signal display_changed(window_key: String, ui_scale: float)
 signal night_changed(strength: float)
 signal volume_changed(bus: String, value: float)
+signal smoke_changed(on: bool)
 signal mute_unfocused_changed(on: bool)
 
 var save_dir: String = SaveManager.DEFAULT_DIR
@@ -24,6 +25,7 @@ var scale_pick: OptionButton
 var night_pick: OptionButton
 var volume_sliders: Dictionary = {}   # bus -> HSlider
 var mute_check: CheckBox
+var smoke_check: CheckBox
 var _quiet: bool = false              # true while showing the settings, so no change is announced
 var bottom_box: HBoxContainer
 var message_label: Label
@@ -52,7 +54,8 @@ func setup() -> void:
 
     var title := Label.new()
     title.text = "Game menu"
-    title.add_theme_font_size_override("font_size", 22)
+    title.add_theme_font_size_override("font_size", 24)
+    title.add_theme_font_override("font", Style.serif())
     box.add_child(title)
     var hint := Label.new()
     hint.text = "The game is paused while this is open."
@@ -92,6 +95,15 @@ func setup() -> void:
         night_pick.add_item("Night %d%%" % int(round(float(nt) * 100.0)))
     night_pick.item_selected.connect(func(i: int) -> void: night_changed.emit(float(DisplaySettings.NIGHTS[i])))
     display_row.add_child(night_pick)
+
+    smoke_check = CheckBox.new()
+    smoke_check.text = "Chimney smoke (animated)"
+    smoke_check.tooltip_text = "Smoke drifting from running works. Turn it off if the game feels slow on a very large base."
+    smoke_check.add_theme_font_size_override("font_size", 13)
+    smoke_check.toggled.connect(func(on: bool) -> void:
+        if not _quiet:
+            smoke_changed.emit(on))
+    box.add_child(smoke_check)
 
     var sound_row := HBoxContainer.new()
     sound_row.add_theme_constant_override("separation", 8)
@@ -162,8 +174,9 @@ func set_display(window_key: String, ui_scale: float, night: float = 1.0) -> voi
 
 
 ## Shows the current sound settings without announcing a change.
-func set_sound(volumes: Dictionary, mute_unfocused: bool) -> void:
+func set_sound(volumes: Dictionary, mute_unfocused: bool, smoke: bool = true) -> void:
     _quiet = true
+    smoke_check.button_pressed = smoke
     for bus in volume_sliders:
         volume_sliders[bus].value = float(volumes.get(bus, 1.0))
     mute_check.button_pressed = mute_unfocused

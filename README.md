@@ -20,6 +20,7 @@ Godot 4.3+. Open this folder in the Godot project manager and press F5 for the d
     godot --headless --path . -s tests/rules_test.gd      # automation rules: keep/sell, limits, caps, conflicts, churn guard, saving
     godot --headless --path . -s tests/crisis_test.gd     # the invasion: calendar, crash, shipping limits, creatures, defenses, damage, repairs, saving
     godot --headless --path . -s tests/sound_test.gd      # the sound: the mix from the game state, sound files, volumes, the player
+    godot --headless --path . -s tests/terrain_test.gd    # the look of the land: terrain, soot, chimney smoke, frame colours
     godot --headless --path . -s tests/ui_smoke_test.gd   # drives the real screen like a player
     godot --headless --path . -s tests/sam_contract_probe.gd  # informational: buy-to-deliver profit per resource
     godot --headless --path . -s tests/sam_event_probe.gd     # informational: profit from speculating on an announced event
@@ -278,6 +279,37 @@ Dev's measurements on a 404-building base with 30 creatures (`tools/perf_probe.g
 - The safety of a tile (defense cover) scanned every building, and staffing and upkeep ask it for each building. Now a map of every tile, kept until a building, the day, a stop or the ammunition changes (`Crisis._safety_map`).
 - The Production and Rivals panels are rebuilt only while on screen (their tab badges are still counted); selecting a tile redraws only the panel and the map.
 
+## The look: land, frame, smoke (game/terrain.gd, ui/chimneys.gd, ui/style.gd)
+
+The map is a landscape now, and the interface is a ledger set in an iron frame. All of it is picture only: nothing here changes the rules,
+and you can still build on any tile (woods and the river do not block yet).
+
+- **Terrain** (`game/terrain.gd`): meadows with grass tufts, ploughed fields (furrows, hedges), woods, hills (contour marks), a river and country roads
+  (a main road gate to gate, a branch from the north gate). Made from the map's size and positions with fixed seeds, so the land is the same
+  on every start and machine. Deposits, railheads and the start area are kept clear of woods, hills and the river, and the river keeps
+  at least about a tile away from them (it picks the clearest of 80 tries). The base picture (240 x 144 px, colours blended between tiles) is
+  made once, on the first draw, in about a quarter of a second; trees, furrows and the like are drawn only for the tiles on screen.
+- **Soot**: a soft dark stain round mines (a little), factories (more) and furnace works (most), up to 2.3 tiles out. It stays when a works is
+  stopped: the land remembers. Redrawn only when buildings come or go.
+- **Smoke** (`ui/chimneys.gd`): running ovens, furnaces, steelworks, smelters and munitions works smoke from the chimney spot given by
+  `"smoke": [x, y]` (fractions of the tile) in buildings.json; the wind blows right and a little up. Only works on screen smoke, at most 36
+  (the nearest to the middle of the view), and the layer redraws 20 times a second, so a big base costs about 3 ms a frame. Smoke sits under the night,
+  so it darkens too. **Menu > Chimney smoke** switches it off (saved in settings.json).
+- **Furnace glow**: at night, running furnace works glow orange and flicker, over the dark.
+- **Frame** (`ui/style.gd`): iron background, the map in a brass frame, paper panels with brass rims, tabs as iron plates with brass labels,
+  and a serif face for titles (Georgia, Palatino, Times, DejaVu Serif, whichever the computer has).
+- Perf probe on the 404-building base: map redraw 1315 -> 1433 ms for 20 software-rendered frames (about 6 ms a frame more); the rest is unchanged.
+
+Before and after, same game:
+
+![Before](docs/look-before.png)
+
+![After](docs/look-after.png)
+
+![A working base by day, 1600 x 900](docs/look-day.png)
+
+![The siege night](docs/look-night.png)
+
 ## Sound (sim/soundscape.gd, game/audio.gd, audio/, tools/make_sounds.py)
 
 Ambience and effects, no music. Every sound is made from scratch by `tools/make_sounds.py` (numpy, scipy, ffmpeg;
@@ -512,6 +544,7 @@ There is no end. Everything grows with "crisis years" since the landing, until t
 ## Not built yet
 
 - Sound: real recordings could replace the made-up sounds one by one, same names.
+- Look: woods and the river could block building (or cost to clear), spoil heaps could grow beside mines, trains could run on open railway lines, soot could deepen with the years.
 
 Reputation, transport costs between regions, factory upgrades. `GameState.advance_day()`
 has the planned order of steps marked in a comment.

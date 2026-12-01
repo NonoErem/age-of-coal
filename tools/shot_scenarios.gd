@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Crisis = preload("res://sim/crisis.gd")
+const Chimneys = preload("res://ui/chimneys.gd")
 ## Sets the game up in a few interesting situations so the screens can be photographed.
 
 func _find(state, resource: String, richness: float) -> Vector2i:
@@ -238,6 +239,33 @@ func run(scene: Control, name: String) -> void:
             scene.select_tile(9, 7)
             scene.refresh_all()
             scene.night.color = Crisis.night_tint(s)
+        "land":
+            # A working base by day: mines, ovens, furnaces, a steelworks, smelter and workshop, with their smoke.
+            s.data["events"]["chance_per_day"] = 0.0
+            s.data["balance"]["base_storage"] = 5000
+            s.money_cents = 90000000
+            _stock_up(s)
+            var spots: Array = [["coal_mine", 3, 3], ["coal_mine", 8, 9], ["iron_mine", 6, 2], ["iron_mine", 12, 12], ["limestone_quarry", 10, 5], ["copper_mine", 15, 7],
+                ["coke_oven", 9, 7], ["coke_oven", 10, 7], ["blast_furnace", 12, 8], ["steelworks", 14, 9], ["copper_smelter", 16, 9], ["workshop", 11, 10],
+                ["munitions_works", 13, 5], ["shelter", 8, 6], ["shelter", 17, 6], ["warehouse", 11, 4]]
+            for spot in spots:
+                var placed2: bool = false
+                for rr in 3:
+                    for dy in range(-rr, rr + 1):
+                        for dx in range(-rr, rr + 1):
+                            if not placed2 and s.check_placement(spot[0], spot[1] + dx, spot[2] + dy) == "":
+                                s.build(spot[0], spot[1] + dx, spot[2] + dy)
+                                placed2 = true
+            for d in 25:
+                for k in ["coal", "iron_ore", "limestone", "copper_ore", "coke", "pig_iron", "steel", "food"]:
+                    s.inventory[k] = maxi(s.stock(k), 120)
+                s.advance_day()
+            scene.map_view.center_on(12.0, 8.0)
+            scene.select_tile(9, 7)
+            scene.refresh_all()
+            scene.chimneys.emitters = Chimneys.chimneys(s, scene.map_view.visible_range())
+            scene.chimneys._t = 3.3
+            scene.chimneys.queue_redraw()
         "bright":
             s.data["events"]["chance_per_day"] = 0.0
             s.money_cents = 9000000

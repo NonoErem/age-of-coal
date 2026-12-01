@@ -31,7 +31,9 @@ func setup(p_state) -> void:
 
     var title := Label.new()
     title.text = "IRON & COAL"
-    title.add_theme_font_size_override("font_size", 18)
+    title.add_theme_font_size_override("font_size", 20)
+    title.add_theme_font_override("font", Style.serif())
+    title.add_theme_color_override("font_color", Style.BRASS_DARK)
     row.add_child(title)
 
     day_label = Label.new()

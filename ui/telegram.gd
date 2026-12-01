@@ -35,7 +35,8 @@ func setup() -> void:
     head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     box.add_child(head)
     title_label = Label.new()
-    title_label.add_theme_font_size_override("font_size", 20)
+    title_label.add_theme_font_size_override("font_size", 21)
+    title_label.add_theme_font_override("font", Style.serif())
     title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     box.add_child(title_label)
