@@ -289,16 +289,25 @@ and you can still build on any tile (woods and the river do not block yet).
   on every start and machine. Deposits, railheads and the start area are kept clear of woods, hills and the river, and the river keeps
   at least about a tile away from them (it picks the clearest of 80 tries). The base picture (240 x 144 px, colours blended between tiles) is
   made once, on the first draw, in about a quarter of a second; trees, furrows and the like are drawn only for the tiles on screen.
+- **Bridge**: where the main road meets the river it crosses on a timber bridge (planked deck, rails, stone footings, a shadow on the water).
+  The road is chosen among many tries to cross head on, so a bridge is never longer than 3 tiles with its approaches; no stretch of road
+  runs over bare water (tested).
+- **Buildings** stand a little taller than their tile: drawn 1.4 times its size on the tile's ground line (mines stay at their own size, on their
+  deposit), with a soft shadow to the lower right and, for works, a patch of trampled earth (no more beige square behind the icon). They are drawn
+  back to front, so a building lower on the map overlaps the one behind it, and their marks (status dot, level bars, crew, damage) are drawn after all
+  of them, so nothing hides a mark. Footprints are unchanged: still one tile each. (`BODY_SCALE` in map_view.gd)
 - **Soot**: a soft dark stain round mines (a little), factories (more) and furnace works (most), up to 2.3 tiles out. It stays when a works is
   stopped: the land remembers. Redrawn only when buildings come or go.
 - **Smoke** (`ui/chimneys.gd`): running ovens, furnaces, steelworks, smelters and munitions works smoke from the chimney spot given by
   `"smoke": [x, y]` (fractions of the tile) in buildings.json; the wind blows right and a little up. Only works on screen smoke, at most 36
   (the nearest to the middle of the view), and the layer redraws 20 times a second, so a big base costs about 3 ms a frame. Smoke sits under the night,
   so it darkens too. **Menu > Chimney smoke** switches it off (saved in settings.json).
-- **Furnace glow**: at night, running furnace works glow orange and flicker, over the dark.
+- **Night glow**: lit buildings have a gentle warm halo, and running furnace works a stronger orange glow that flickers. Both are one smooth
+  radial gradient (full in the middle, nothing at the edge) instead of stacked discs, at 30% and 38% strength (`HALO`, `FURNACE_GLOW` in night_lights.gd).
 - **Frame** (`ui/style.gd`): iron background, the map in a brass frame, paper panels with brass rims, tabs as iron plates with brass labels,
   and a serif face for titles (Georgia, Palatino, Times, DejaVu Serif, whichever the computer has).
-- Perf probe on the 404-building base: map redraw 1315 -> 1433 ms for 20 software-rendered frames (about 6 ms a frame more); the rest is unchanged.
+- Perf probe on the 404-building base (software rendering, so only the comparison counts): the map redraw cost about 10% more with terrain
+  and smoke than before them; larger buildings and shadows add no measurable cost (one stretched soft-edged texture per shadow).
 
 Before and after, same game:
 

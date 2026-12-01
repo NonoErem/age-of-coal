@@ -16,6 +16,8 @@ const SEED := 1925
 const RIVER_TRIES := 80
 const ROAD_TRIES := 40
 const START_CLEAR := 4               # no woods or hills this close to where the view starts
+const BRIDGE_REACH := 0.62          # a road this close to the river's middle (in tiles) is on a bridge
+const MAX_BRIDGE := 3.0              # a bridge longer than this (in tiles, with its approaches) means the road runs along the water
 const SOOT_REACH := 2.3              # how far, in tiles, works darken the ground
 
 const BASE := {
@@ -144,11 +146,11 @@ static func _make(map: Dictionary) -> Dictionary:
             west = gp
         elif gp.x > float(w) - 1.5:
             east = gp
-    roads.append(_road([west, Vector2(float(w) * 0.5, (west.y + east.y) * 0.5), east], obs, 11))
+    roads.append(_road([west, Vector2(float(w) * 0.5, (west.y + east.y) * 0.5), east], obs, 11, river))
     for g in gates:
         var gp2 := Vector2(float(g["x"]) + 0.5, float(g["y"]) + 0.5)
         if gp2.y < 1.0:
-            roads.append(_road([gp2, Vector2(gp2.x, float(h) * 0.25), Vector2(gp2.x + 1.0, (west.y + east.y) * 0.5)], obs, 17))
+            roads.append(_road([gp2, Vector2(gp2.x, float(h) * 0.25), Vector2(gp2.x + 1.0, (west.y + east.y) * 0.5)], obs, 17, river))
     # Per tile colours, a little varied, for the base picture.
     var colors := PackedColorArray()
     colors.resize(w * h)
@@ -157,7 +159,45 @@ static func _make(map: Dictionary) -> Dictionary:
             var c: Color = BASE[int(kinds[y * w + x])]
             var v: float = (fbm(float(x) * 0.5, float(y) * 0.5, SEED + 9) - 0.5) * 0.14
             colors[y * w + x] = Color(c.r + v, c.g + v, c.b + v * 0.8)
-    return {"w": w, "h": h, "kinds": kinds, "colors": colors, "river": river, "roads": roads}
+    var bridges: Array = []
+    for road in roads:
+        bridges.append_array(_bridges(road, river))
+    return {"w": w, "h": h, "kinds": kinds, "colors": colors, "river": river, "roads": roads, "bridges": bridges}
+
+
+## Distance from a point to a line (a series of points), in tiles.
+static func distance_to_line(p: Vector2, line: PackedVector2Array) -> float:
+    var best: float = 1e9
+    for i in line.size() - 1:
+        var a: Vector2 = line[i]
+        var ab: Vector2 = line[i + 1] - a
+        var l2: float = ab.length_squared()
+        var t: float = 0.0 if l2 <= 0.0 else clampf((p - a).dot(ab) / l2, 0.0, 1.0)
+        best = minf(best, p.distance_to(a + ab * t))
+    return best
+
+
+## Where a road meets the river it needs a bridge: every stretch of road over or close to the water, plus a few
+## points of firm ground on each side. Returns one point series for each bridge.
+static func _bridges(road: PackedVector2Array, river: PackedVector2Array) -> Array:
+    var out: Array = []
+    var over := PackedByteArray()
+    over.resize(road.size())
+    for i in road.size():
+        over[i] = 1 if distance_to_line(road[i], river) < BRIDGE_REACH else 0
+    var i: int = 0
+    while i < road.size():
+        if over[i] == 0:
+            i += 1
+            continue
+        var j: int = i
+        while j + 1 < road.size() and over[j + 1] == 1:
+            j += 1
+        var from: int = maxi(0, i - 3)
+        var to: int = mini(road.size() - 1, j + 3)
+        out.append(road.slice(from, to + 1))
+        i = j + 1
+    return out
 
 
 ## A river from the top edge to the bottom edge: the best of several wandering tries, the one that keeps clear of deposits.
@@ -181,9 +221,10 @@ static func _river(w: int, h: int, obs: Array) -> PackedVector2Array:
 
 
 ## A winding road through the given points: the best of several tries by clearance from deposits (ends excepted).
-static func _road(via: Array, obs: Array, salt: int) -> PackedVector2Array:
+static func _road(via: Array, obs: Array, salt: int, river: PackedVector2Array) -> PackedVector2Array:
     var best: PackedVector2Array = PackedVector2Array()
     var best_clear: float = -1.0
+    var best_short: bool = false
     for t in ROAD_TRIES:
         var pts: Array = []
         for i in via.size():
@@ -199,11 +240,24 @@ static func _road(via: Array, obs: Array, salt: int) -> PackedVector2Array:
             dense.append(mid + Vector2((unit(t, i, SEED + salt + 2) - 0.5) * 3.0, (unit(t, i, SEED + salt + 3) - 0.5) * 3.0))
         dense.append(pts[pts.size() - 1])
         var line: PackedVector2Array = smooth(dense, 6)
+        # Prefer roads that cross the river on a short bridge (head on, not along the water).
+        var short: bool = true
+        for br in _bridges(line, river):
+            short = short and bridge_length(br) <= MAX_BRIDGE
         var c: float = clearance(line, obs, 1.2)
-        if c > best_clear:
+        if (short and not best_short) or (short == best_short and c > best_clear):
             best_clear = c
             best = line
+            best_short = short
     return best
+
+
+## How long a bridge is, in tiles.
+static func bridge_length(br: PackedVector2Array) -> float:
+    var l: float = 0.0
+    for i in range(1, br.size()):
+        l += br[i].distance_to(br[i - 1])
+    return l
 
 
 ## Catmull-Rom curve through the points, `per` samples between each pair.

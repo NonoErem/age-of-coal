@@ -9,6 +9,8 @@ const Terrain = preload("res://game/terrain.gd")
 const Chimneys = preload("res://ui/chimneys.gd")
 const Settings = preload("res://game/settings.gd")
 const Style = preload("res://ui/style.gd")
+const NightLights = preload("res://ui/night_lights.gd")
+const MapView = preload("res://game/map_view.gd")
 
 var checks: int = 0
 var failures: int = 0
@@ -92,6 +94,24 @@ func _init() -> void:
         for p in road:
             inside = inside and p.x >= -0.5 and p.x <= float(w) + 0.5 and p.y >= -0.5 and p.y <= float(h) + 0.5
     check(inside, "roads stay on the map")
+    # A road never runs over bare water: every stretch near the river is on a bridge.
+    var bridges: Array = land["bridges"]
+    check(bridges.size() >= 1, "the main road crosses the river on a bridge (%d bridge)" % bridges.size())
+    var dry_ok: bool = true
+    var long_ok: bool = true
+    for road in land["roads"]:
+        for p in road:
+            if Terrain.distance_to_line(p, land["river"]) < Terrain.BRIDGE_REACH - 0.01:
+                var covered: bool = false
+                for br in bridges:
+                    for q in br:
+                        covered = covered or q.is_equal_approx(p)
+                dry_ok = dry_ok and covered
+    for br in bridges:
+        long_ok = long_ok and Terrain.bridge_length(br) <= Terrain.MAX_BRIDGE
+    check(dry_ok, "no stretch of road over or beside the water is left without a bridge")
+    check(long_ok, "and each bridge is short (at most %.0f tiles with its approaches): the road crosses head on, not along the water" % Terrain.MAX_BRIDGE)
+    check(again["bridges"].size() == land["bridges"].size() and again["bridges"][0] == land["bridges"][0], "bridges are the same every time too")
     check(Terrain.kind_at(land, -1, 0) == Terrain.MEADOW and Terrain.kind_at(land, w, h) == Terrain.MEADOW, "outside the map counts as meadow")
     var tex: ImageTexture = Terrain.base_texture(land)
     check(tex.get_width() == w * Terrain.CELL and tex.get_height() == h * Terrain.CELL, "the base picture is %d x %d pixels" % [tex.get_width(), tex.get_height()])
@@ -184,6 +204,26 @@ func _init() -> void:
         if gs3.data["buildings"][id].has("smoke"):
             named += 1
     check(named >= 5, "the ovens, furnaces, steelworks, smelter and munitions works have chimneys (%d)" % named)
+
+    # The night glow is a smooth fall-off: bright in the middle, nothing at the edge, never a step.
+    var gimg: Image = NightLights.glow_texture().get_image()
+    var mid: float = gimg.get_pixel(64, 64).a
+    var prev: float = 2.0
+    var smooth_ok: bool = true
+    var worst_step: float = 0.0
+    for x in range(64, 128):
+        var a: float = gimg.get_pixel(x, 64).a
+        smooth_ok = smooth_ok and a <= prev + 0.01
+        if prev <= 1.0:
+            worst_step = maxf(worst_step, prev - a)
+        prev = a
+    check(mid > 0.95 and gimg.get_pixel(127, 64).a < 0.02 and gimg.get_pixel(0, 0).a < 0.02, "the glow is full in the middle and gone at the edge and corners")
+    check(smooth_ok and worst_step < 0.08, "and fades steadily between (largest step %.3f)" % worst_step)
+    check(NightLights.HALO <= 0.35 and NightLights.FURNACE_GLOW <= 0.45, "a lit building's halo is gentle (%.2f), the furnace glow a little stronger (%.2f)" % [NightLights.HALO, NightLights.FURNACE_GLOW])
+
+    # Buildings stand a little taller than their tile, on its ground line; mines stay on their deposit.
+    check(float(MapView.BODY_SCALE["default"]) > 1.0 and float(MapView.BODY_SCALE["default"]) <= 1.6 and float(MapView.BODY_SCALE["extractor"]) == 1.0, "buildings are drawn %.1f times their tile, mines at their own size" % float(MapView.BODY_SCALE["default"]))
+    check(absf(MapView.GROUND_LINE - 58.0 / 64.0) < 0.001, "on the ground line of the pictures (58 of 64)")
 
     # Settings and style.
     var path: String = "user://test_look_settings.json"

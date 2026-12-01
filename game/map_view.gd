@@ -11,6 +11,8 @@ const Crisis = preload("res://sim/crisis.gd")
 const Production = preload("res://sim/production.gd")
 const Rails = preload("res://sim/rails.gd")
 const Terrain = preload("res://game/terrain.gd")
+const GROUND_LINE := 58.0 / 64.0                # where the ground is in a building picture (see art/buildings)
+const BODY_SCALE := {"extractor": 1.0, "default": 1.4}
 
 signal tile_clicked(x: int, y: int)
 signal cancel_requested()
@@ -402,15 +404,26 @@ func _draw() -> void:
     for b in state.buildings:
         if Rails.is_track(state, b):
             track_at[state.tile_key(int(b["x"]), int(b["y"]))] = b
+    var bodies: Array = []
+    var shown: Array = []
     for b in state.buildings:
         if screen.has_point(_tile_rect(int(b["x"]), int(b["y"])).get_center()):
+            shown.append(b)
             if Rails.is_track(state, b):
                 _draw_track(b, track_at, joined)
             elif walls.has(state.tile_key(int(b["x"]), int(b["y"]))):
                 _draw_wall(b, walls)
             else:
-                _draw_building(b, font)
-            _draw_focus(b)
+                bodies.append(b)
+    # Buildings are drawn from the back of the picture to the front, so a taller building overlaps the one behind it;
+    # their marks (status dot, level, crew, damage) come afterwards, so nothing hides them.
+    bodies.sort_custom(func(a, c): return int(a["y"]) < int(c["y"]) or (int(a["y"]) == int(c["y"]) and int(a["x"]) < int(c["x"])))
+    for b in bodies:
+        _draw_building(b, font)
+    for b in bodies:
+        _draw_marks(b)
+    for b in shown:
+        _draw_focus(b)
     for a in state.aliens:
         if screen.has_point(_tile_rect(int(a["x"]), int(a["y"])).get_center()):
             _draw_alien(a)
@@ -511,6 +524,8 @@ func _draw_ground(vis: Rect2i) -> void:
             pts.append(origin + p * tl)
         draw_polyline(pts, Color("8a7350"), maxf(3.0, tl * 0.2) + 2.0, true)
         draw_polyline(pts, Color("b09670"), maxf(3.0, tl * 0.2), true)
+    for br in land["bridges"]:
+        _draw_bridge(br)
     var detail: bool = tile >= 18
     for y in range(vis.position.y, vis.end.y):
         for x in range(vis.position.x, vis.end.x):
@@ -533,6 +548,51 @@ func _draw_ground(vis: Rect2i) -> void:
                         draw_line(o, o + Vector2(-tl * 0.07, -tl * 0.16), col, 1.0)
                         draw_line(o, o + Vector2(0, -tl * 0.2), col, 1.0)
                         draw_line(o, o + Vector2(tl * 0.07, -tl * 0.15), col, 1.0)
+
+
+## A timber bridge: shadow on the water, planked deck with rails, and stone footings on the banks.
+func _draw_bridge(line: PackedVector2Array) -> void:
+    if line.size() < 2:
+        return
+    var tl: float = float(tile)
+    var pts := PackedVector2Array()
+    for p in line:
+        pts.append(origin + p * tl)
+    var half: float = tl * 0.2
+    var under := PackedVector2Array()
+    for p in pts:
+        under.append(p + Vector2(2.0, 4.0))
+    draw_polyline(under, Color(0.12, 0.2, 0.26, 0.4), half * 2.0 + 3.0, true)
+    draw_polyline(pts, Color(Style.INK, 0.95), half * 2.0 + 4.0, true)
+    draw_polyline(pts, Color("b99d6a"), half * 2.0, true)
+    # planks across, and the rails along both sides
+    var left := PackedVector2Array()
+    var right := PackedVector2Array()
+    var carry: float = 0.0
+    for i in pts.size():
+        var a: Vector2 = pts[maxi(i - 1, 0)]
+        var b: Vector2 = pts[mini(i + 1, pts.size() - 1)]
+        var dir: Vector2 = (b - a).normalized()
+        var nrm := Vector2(-dir.y, dir.x)
+        left.append(pts[i] + nrm * half)
+        right.append(pts[i] - nrm * half)
+        if i > 0:
+            carry += pts[i].distance_to(pts[i - 1])
+            if carry >= maxf(4.0, tl * 0.14):
+                carry = 0.0
+                draw_line(pts[i] + nrm * half, pts[i] - nrm * half, Color("8a7350"), 1.0)
+    draw_polyline(left, Color("4a3a28"), maxf(1.5, tl * 0.06), true)
+    draw_polyline(right, Color("4a3a28"), maxf(1.5, tl * 0.06), true)
+    # stone footings at both ends
+    for end in [0, pts.size() - 1]:
+        var e: Vector2 = pts[end]
+        var inner: Vector2 = pts[1] if end == 0 else pts[pts.size() - 2]
+        var d: Vector2 = (e - inner).normalized()
+        var n2 := Vector2(-d.y, d.x)
+        var c: Vector2 = e - d * tl * 0.04
+        var poly := PackedVector2Array([c + n2 * half * 1.25, c + n2 * half * 1.25 + d * tl * 0.1, c - n2 * half * 1.25 + d * tl * 0.1, c - n2 * half * 1.25])
+        draw_colored_polygon(poly, Color("9a948a"))
+        draw_polyline(PackedVector2Array([poly[0], poly[1], poly[2], poly[3], poly[0]]), Color(Style.INK, 0.8), 1.2)
 
 
 func _draw_river() -> void:
@@ -749,19 +809,61 @@ func _draw_wall(b: Dictionary, walls: Dictionary) -> void:
         _health_bar(Rect2(r.position + Vector2(2, r.size.y - 7), Vector2(r.size.x - 4, 5)), frac)
 
 
+## The picture of a building: a soft shadow and trampled earth at its foot, then the building itself, a little larger than
+## its tile (it stands on the tile's ground line and rises above it). The tile it occupies does not change.
 func _draw_building(b: Dictionary, font: Font) -> void:
     var def: Dictionary = state.data["buildings"][b["type"]]
     var r: Rect2 = _tile_rect(int(b["x"]), int(b["y"])).grow(-1)
     var tex: Texture2D = ArtLibrary.building(str(b["type"]))
     if tex != null:
-        if def["kind"] != "extractor":
-            # Factories get a plot of ground. Mines stand directly on their deposit.
-            draw_rect(r, Style.PAPER_DARK)
-        draw_texture_rect(tex, r.grow(-1), false)
+        var sc: float = float(BODY_SCALE.get(str(def["kind"]), BODY_SCALE["default"]))
+        var inner: Rect2 = r.grow(-1)
+        var ground_y: float = inner.position.y + inner.size.y * GROUND_LINE
+        var w: float = inner.size.x * sc
+        var h: float = inner.size.y * sc
+        var body := Rect2(Vector2(inner.get_center().x - w * 0.5, ground_y - h * GROUND_LINE), Vector2(w, h))
+        _draw_footing(b, Vector2(inner.get_center().x, ground_y), w, def)
+        draw_texture_rect(tex, body, false)
     else:
         draw_rect(r.grow(-2), Style.SOOT if def["kind"] == "extractor" else Style.FACTORY)
         draw_rect(r.grow(-2), Style.INK, false, 2.0)
         draw_string(font, Vector2(r.position.x, r.position.y + r.size.y * 0.7), str(def.get("symbol", "?")), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, maxi(10, int(tile * 0.36)), Style.PAPER)
+
+
+## Trampled earth (a soft uneven patch, not a square) and a shadow cast to the lower right. Both are one stretched
+## soft-edged blob, which costs far less to draw than a polygon for each building.
+func _draw_footing(b: Dictionary, at: Vector2, w: float, def: Dictionary) -> void:
+    var mine: bool = str(def["kind"]) == "extractor"
+    var blob: Texture2D = blob_texture()
+    if not mine:
+        var hs: int = Terrain.hash2(int(b["x"]), int(b["y"]), 12)
+        var wide: float = w * (0.52 + 0.06 * float(hs % 5) / 4.0)
+        draw_texture_rect(blob, Rect2(at + Vector2(-wide, -w * 0.14), Vector2(wide * 2.0, w * 0.26)), false, Color(0.40, 0.33, 0.24, 0.5))
+    draw_texture_rect(blob, Rect2(at + Vector2(-w * 0.4 + w * 0.09, -w * 0.045), Vector2(w * 0.8, w * 0.13)), false, Color(0.08, 0.06, 0.04, 0.2 if mine else 0.42))
+
+
+static var _blob_tex: GradientTexture2D
+
+## A round patch, solid in the middle with a soft edge (colour and strength are set when it is drawn).
+static func blob_texture() -> GradientTexture2D:
+    if _blob_tex == null:
+        var g := Gradient.new()
+        g.offsets = PackedFloat32Array([0.0, 0.55, 0.8, 1.0])
+        g.colors = PackedColorArray([Color(1, 1, 1, 1.0), Color(1, 1, 1, 0.85), Color(1, 1, 1, 0.3), Color(1, 1, 1, 0.0)])
+        var t := GradientTexture2D.new()
+        t.gradient = g
+        t.fill = GradientTexture2D.FILL_RADIAL
+        t.fill_from = Vector2(0.5, 0.5)
+        t.fill_to = Vector2(1.0, 0.5)
+        t.width = 64
+        t.height = 64
+        _blob_tex = t
+    return _blob_tex
+
+
+## The little marks on a building: status dot, upgrade level, missing crew, damage.
+func _draw_marks(b: Dictionary) -> void:
+    var r: Rect2 = _tile_rect(int(b["x"]), int(b["y"])).grow(-1)
     var dot: Vector2 = r.position + Vector2(r.size.x - 3, 3)
     draw_circle(dot, 5.0, Style.INK)
     draw_circle(dot, 3.5, _status_color(str(b["status"])))
