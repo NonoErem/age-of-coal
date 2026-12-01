@@ -112,6 +112,14 @@ static func serif() -> SystemFont:
     return f
 
 
+## The same serif at normal weight, for printed columns.
+static func serif_plain() -> SystemFont:
+    var f := SystemFont.new()
+    f.font_names = PackedStringArray(["Georgia", "Palatino Linotype", "Book Antiqua", "Times New Roman", "DejaVu Serif", "Liberation Serif", "serif"])
+    f.font_weight = 400
+    return f
+
+
 static func mono() -> SystemFont:
     var f := SystemFont.new()
     f.font_names = PackedStringArray(["Consolas", "Menlo", "DejaVu Sans Mono", "monospace"])

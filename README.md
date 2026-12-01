@@ -564,3 +564,11 @@ There is no end. Everything grows with "crisis years" since the landing, until t
 
 Reputation, transport costs between regions, factory upgrades. `GameState.advance_day()`
 has the planned order of steps marked in a comment.
+
+## The story
+
+Three turning points come as a newspaper front page, "The Continental Courier", which pauses the game (Esc or the button puts it away):
+the warning (strange objects fall from the sky), the first landing, and the collapse ("Paris has fallen"). Each has a headline, a
+drawn picture (`ui/newspaper_picture.gd`), two articles, a short item, a small advertisement, and a dark box "From your office" with what it
+means for your works. The text is in `data/crisis.json` under `press`; without it the same news comes as a telegram.
+`tools/shot_scenarios.gd` has `paper_warning`, `paper_landing` and `paper_collapse` to see them.

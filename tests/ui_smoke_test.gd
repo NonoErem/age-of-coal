@@ -465,10 +465,10 @@ func _initialize() -> void:
     Crisis.apply_market(s)
     scene.running = true
     scene.advance_one_day()
-    check(scene.telegram.visible and "SKY" in scene.telegram.title_label.text and not scene.running, "the announcement arrives as a telegram and pauses the game")
+    check(scene.newspaper.visible and "SKY" in scene.newspaper.headline_label.text and not scene.running, "the announcement arrives as a front page and pauses the game")
     check("Landings expected in 60 days" in scene.time_bar.threat_label.text and scene.time_bar.phase_label.text == "WARNING", "the time bar counts down to the landing")
     scene.handle_escape()
-    check(not scene.telegram.visible, "Esc puts the telegram away")
+    check(not scene.newspaper.visible, "Esc puts the newspaper away")
     s.day = int(s.data["crisis"]["landing_day"]) - 1
     Crisis.apply_market(s)
     s.money_cents = 50000000
@@ -477,9 +477,32 @@ func _initialize() -> void:
     scene.clear_tool()
     s.build("coke_oven", 20, 12)
     scene.advance_one_day()
-    check(scene.telegram.visible and "LANDED" in scene.telegram.title_label.text and s.aliens.size() == 1, "the first landing is a telegram too")
-    scene.telegram.close()
+    check(scene.newspaper.visible and "LANDED" in scene.newspaper.headline_label.text and s.aliens.size() == 1, "the first landing is a front page too")
+    check("(" in scene.newspaper.advice_label.text, "the page tells the player where the creature came out")
+    scene.newspaper.close()
     check("1 creature on the map" in scene.time_bar.threat_label.text, "the time bar counts the creatures")
+    # The fall of Paris: the collapse phase starts on its day, with its own front page.
+    s.day = int(Crisis.phases(s)[-1]["start"]) - 1
+    Crisis.apply_market(s)
+    scene.running = true
+    scene.advance_one_day()
+    check(scene.newspaper.visible and "PARIS" in scene.newspaper.headline_label.text and not scene.running, "the collapse starts with a front page: Paris has fallen")
+    check(scene.newspaper.date_label.text == Crisis.date_text(s, s.day) and scene.newspaper.picture.kind == "city", "the page carries the day's date and its picture")
+    check(scene.message_open() and not scene.telegram.visible, "an open newspaper stops the clock")
+    scene.newspaper.close()
+    check(not scene.message_open(), "closing it lets the game go on")
+    var pages: Dictionary = s.data["crisis"]["press"]["pages"]
+    var complete: bool = pages.has("warning") and pages.has("landing") and pages.has("collapse")
+    for id in pages:
+        var pg: Dictionary = pages[id]
+        complete = complete and str(pg.get("headline", "")) != "" and pg.get("articles", []).size() == 2 and ["sky", "crater", "city"].has(str(pg.get("picture", ""))) and str(pg.get("brief", {}).get("text", "")) != ""
+    check(complete, "the press has a complete front page for the warning, the landing and the collapse")
+    var press_backup: Variant = s.data["crisis"]["press"]
+    s.data["crisis"].erase("press")
+    scene._paper("collapse", "PARIS HAS FALLEN", "x")
+    check(scene.telegram.visible and not scene.newspaper.visible, "without press text the same news comes as a telegram")
+    scene.telegram.close()
+    s.data["crisis"]["press"] = press_backup
     scene.market_panel.select_resource("coal")
     scene.refresh_all()
     check("Shipping:" in scene.market_panel.detail_event.text, "the Market tab shows the shipping limit")
@@ -499,7 +522,7 @@ func _initialize() -> void:
     check("Reach 2 tiles" in scene.inspector.detail_label.text, "a defense shows its reach, damage and ammunition")
     scene.night.color = Crisis.night_tint(s)
     check(scene.night.visible and scene.night.color.v < 1.0 and scene.night.mouse_filter == Control.MOUSE_FILTER_IGNORE, "night has begun to fall, and never takes the mouse")
-    check(scene.night.get_index() < scene.menu.get_index() and scene.night.get_index() < scene.telegram.get_index(), "the menu and telegrams stay above the night, bright")
+    check(scene.night.get_index() < scene.menu.get_index() and scene.night.get_index() < scene.telegram.get_index() and scene.night.get_index() < scene.newspaper.get_index(), "the menu, telegrams and newspapers stay above the night, bright")
     scene.map_view.cover_button.button_pressed = true
     check(scene.map_view.show_cover, "the Cover button shows the defenses' reach")
     var full_dark: Color = scene.night.color

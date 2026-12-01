@@ -14,7 +14,7 @@ func _initialize() -> void:
     if args.size() > 1:
         var script: GDScript = load(args[1])
         script.new().run(scene, args[2] if args.size() > 2 else "")
-        for _i in 5:
+        for _i in 40:   # long enough for a front page to fade in
             await process_frame
     var img: Image = root.get_texture().get_image()
     img.save_png(out)

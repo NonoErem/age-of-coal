@@ -70,9 +70,22 @@ func run(scene: Control, name: String) -> void:
             scene.select_tile(11, 7)
             scene.tabs.current_tab = 1
             scene.refresh_all()
-        "telegram":
+        "telegram", "paper_warning":
             s.data["events"]["chance_per_day"] = 0.0
             for d in 329:
+                s.advance_day()
+            scene._log_day()
+            scene.refresh_all()
+        "paper_landing", "paper_collapse":
+            s.data["events"]["chance_per_day"] = 0.0
+            s.build("coke_oven", 9, 7)
+            s.day = (int(s.data["crisis"]["landing_day"]) if name == "paper_landing" else int(Crisis.phases(s)[-1]["start"])) - 2
+            Crisis.apply_market(s)
+            s.advance_day()
+            if name == "paper_landing":
+                scene.close_messages()
+                s.advance_day()
+            else:
                 s.advance_day()
             scene._log_day()
             scene.refresh_all()
@@ -98,7 +111,7 @@ func run(scene: Control, name: String) -> void:
             for d in 18:
                 s.advance_day()
                 scene._log_day()
-            scene.telegram.close()
+            scene.close_messages()
             var hit: Dictionary = {}
             for b in s.buildings:
                 if int(b["health"]) < Crisis.max_health(s, b) and str(s.data["buildings"][b["type"]]["kind"]) != "defense":
@@ -167,7 +180,7 @@ func run(scene: Control, name: String) -> void:
                 if d == 18:
                     s.aliens = [{"id": 1, "type": "strider", "x": 28, "y": 11, "hp": 120, "max_hp": 120, "attack": 14, "speed": 1, "age": 0, "wander_x": 30, "wander_y": 11}]
                 s.advance_day()
-            scene.telegram.close()
+            scene.close_messages()
             scene.set_tool("wall")
             scene.map_view.hover = Vector2i(25, 12)
             scene.select_tile(24, 11)
@@ -235,7 +248,7 @@ func run(scene: Control, name: String) -> void:
                     if Crisis.is_damaged(s, b):
                         s.repair(int(b["uid"]))
                 s.advance_day()
-            scene.telegram.close()
+            scene.close_messages()
             scene.select_tile(9, 7)
             scene.refresh_all()
             scene.night.color = Crisis.night_tint(s)

@@ -30,6 +30,7 @@ const Rules = preload("res://sim/rules.gd")
 const Crisis = preload("res://sim/crisis.gd")
 const TimeBar = preload("res://ui/time_bar.gd")
 const Telegram = preload("res://ui/telegram.gd")
+const Newspaper = preload("res://ui/newspaper.gd")
 const NightOverlay = preload("res://ui/night_overlay.gd")
 const NightLights = preload("res://ui/night_lights.gd")
 const Audio = preload("res://game/audio.gd")
@@ -55,6 +56,7 @@ var settings
 var top_bar
 var time_bar
 var telegram
+var newspaper
 var night
 var night_lights
 var audio
@@ -244,6 +246,10 @@ func _build_ui() -> void:
     telegram.setup()
     telegram.closed.connect(refresh_all)
     add_child(telegram)
+    newspaper = Newspaper.new()
+    newspaper.setup()
+    newspaper.closed.connect(refresh_all)
+    add_child(newspaper)
 
 
 func _notification(what: int) -> void:
@@ -323,7 +329,9 @@ func close_menu() -> void:
 
 
 func handle_escape() -> void:
-    if telegram.visible:
+    if newspaper.visible:
+        newspaper.close()
+    elif telegram.visible:
         telegram.close()
     elif menu.visible:
         close_menu()
@@ -588,8 +596,8 @@ func accept_offer_for_test() -> void:
 
 func _process(delta: float) -> void:
     var day_len: float = float(state.data["balance"]["day_seconds"])
-    var ticking: bool = running and not menu.visible and not telegram.visible
-    audio.duck = 0.5 if menu.visible or telegram.visible else 1.0
+    var ticking: bool = running and not menu.visible and not message_open()
+    audio.duck = 0.5 if menu.visible or message_open() else 1.0
     top_bar.clock.set_time(acc / day_len, ticking)
     if not ticking:
         return
@@ -621,7 +629,7 @@ func _unhandled_input(event: InputEvent) -> void:
         if event.keycode == KEY_ESCAPE:
             handle_escape()
             return
-        if menu.visible or telegram.visible:
+        if menu.visible or message_open():
             return
         match event.keycode:
             KEY_SPACE:
@@ -750,10 +758,12 @@ func _log_crisis() -> void:
         match str(n["kind"]):
             "announced":
                 var body: String = "Objects have been seen falling from the sky across three continents. Observatories report more on the way. Landings are expected in about %d days, around %s.\n\nMarkets are in panic: prices swing and dealers widen their margins. When the landings begin, trade will get harder every month. Prepare: munitions, defenses, and goods you can make yourself." % [int(n["landing_day"]) - state.day, Crisis.date_text(state, int(n["landing_day"]))]
-                _telegram("STRANGE OBJECTS FALL FROM THE SKY", body)
+                _paper("warning", "STRANGE OBJECTS FALL FROM THE SKY", body)
                 log_message("Telegram: objects falling from the sky. Landings expected around %s (day %d). Markets in panic." % [Crisis.date_text(state, int(n["landing_day"])), int(n["landing_day"])], "bad")
             "phase":
                 var ph: Dictionary = Crisis.phase(state)
+                if str(n["phase"]) == "collapse":
+                    _paper("collapse", "PARIS HAS FALLEN", "The world market is nearly gone. Shipping is now limited to %d units of each good a day, and what is on offer is dear. Trade is not coming back.\n\nHold on to what you can make yourself: your own mines, factories, munitions and food." % Crisis.trade_cap(state))
                 if str(n["phase"]) != "warning" and str(n["phase"]) != "invasion":
                     log_message("%s: %s" % [str(ph.get("name", "")), str(ph.get("text", ""))], "bad")
             "sighting":
@@ -763,7 +773,7 @@ func _log_crisis() -> void:
                     if not names.has(nm):
                         names.append(nm)
                 if bool(n["first"]):
-                    _telegram("THEY HAVE LANDED", "A creature has come out of the wreck at (%d, %d), at the edge of your land. It is heading for the nearest buildings.\n\nA damaged building stops working until you repair it, and one that loses all its health is destroyed. Machine-gun nests and field batteries (bottom left) fire at whatever comes in reach, as long as you keep them in munitions. From now on, the world market gives you less every month: shipping is limited, spreads widen, and rival companies start to fail." % [int(n["x"]), int(n["y"])])
+                    _paper("landing", "THEY HAVE LANDED", "A creature has come out of the wreck at (%d, %d), at the edge of your land. It is heading for the nearest buildings.\n\nA damaged building stops working until you repair it, and one that loses all its health is destroyed. Machine-gun nests and field batteries (bottom left) fire at whatever comes in reach, as long as you keep them in munitions. From now on, the world market gives you less every month: shipping is limited, spreads widen, and rival companies start to fail." % [int(n["x"]), int(n["y"])])
                     log_message("A %s has landed at (%d, %d)." % [", ".join(names), int(n["x"]), int(n["y"])], "bad")
                 else:
                     log_message("%d creature%s sighted at the edge of the map: %s." % [int(n["count"]), "" if int(n["count"]) == 1 else "s", ", ".join(names)], "warn")
@@ -790,6 +800,29 @@ func _log_crisis() -> void:
         log_message("Your defenses killed %s." % ", ".join(parts), "good")
     if left > 0:
         log_message("%d creature%s wandered off the map." % [left, "" if left == 1 else "s"], "info")
+
+
+## Puts away whatever telegram or newspaper is on screen.
+func close_messages() -> void:
+    if newspaper.visible:
+        newspaper.close()
+    if telegram.visible:
+        telegram.close()
+
+
+## True while a telegram or a newspaper is on screen (the game waits).
+func message_open() -> bool:
+    return telegram.visible or newspaper.visible
+
+
+## A front page for the turning points of the story. Without a press page for it, the same news comes as a telegram.
+func _paper(id: String, title: String, advice: String) -> void:
+    var press: Dictionary = state.data["crisis"].get("press", {})
+    running = false
+    if press.has("pages") and newspaper.show_page(press, id, Crisis.date_text(state, state.day), advice):
+        audio.ui("telegraph")
+        return
+    _telegram(title, advice)
 
 
 func _telegram(title: String, body: String) -> void:

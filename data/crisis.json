@@ -94,5 +94,78 @@
       {"id": "strider",  "name": "Strider",  "hp": 120, "attack": 14, "speed": 1, "weight": 0.15, "weight_per_year": 0.5,  "text": "A tall, slow walker. Takes real firepower to bring down."},
       {"id": "colossus", "name": "Colossus", "hp": 400, "attack": 35, "speed": 1, "weight": -0.3, "weight_per_year": 0.35, "text": "Seen only after the first year. A single one can level a works."}
     ]
+  },
+
+  "press": {
+    "paper": "The Continental Courier",
+    "motto": "Independent. Accurate. Sold in every station.",
+    "pages": {
+      "warning": {
+        "ad": "CANDLES, LAMP OIL AND TINNED GOODS\nLaval & Sons, in every provincial town. Order early.",
+        "edition": "Morning edition",
+        "headline": "STRANGE OBJECTS FALL FROM THE SKY",
+        "deck": "Observatories on three continents report more on the way. Exchanges in confusion, dealers widen their margins.",
+        "picture": "sky",
+        "caption": "Trails seen over the Pyrenees on Tuesday night, as sketched by our correspondent.",
+        "articles": [
+          {
+            "title": "Fireballs over three continents",
+            "text": "Bright objects were seen falling at the same hour over Spain, the Ukraine and the Cape. Some burned out high up. Others, say farmers near Lérida, came down whole and were still glowing at dawn. Soldiers have been posted round the nearest, and no one is permitted to approach."
+          },
+          {
+            "title": "Astronomers cannot agree",
+            "text": "Professors at three observatories have each announced a different cause. All agree on one thing: the objects were not stones. They slowed before they fell, and the Greenwich record shows more of them on the way. \"We are watching something arrive,\" one is reported to have said."
+          }
+        ],
+        "brief": {
+          "title": "EXCHANGES SHAKEN",
+          "text": "Dealing was suspended for an hour in Paris and Antwerp. Prices swung wildly in coal, iron and steel; munitions rose sharply. Dealers now ask a wider margin on every trade."
+        }
+      },
+      "landing": {
+        "ad": "LOCKS, BOLTS AND SHUTTERS\nFitted in a day. Rémy Ironmongers, Rue Saint-Denis.",
+        "edition": "Special edition",
+        "headline": "THEY HAVE LANDED",
+        "deck": "Creatures leave the wreckage. The army is called out, and citizens are told to stay indoors after dark.",
+        "picture": "crater",
+        "caption": "The first wreck to be reached by troops, with the cordon thrown round it.",
+        "articles": [
+          {
+            "title": "From the wreckage",
+            "text": "Troops who approached the largest of the fallen objects report that its side opened at dawn. What came out walks on several legs, moves fast over open ground and does not answer to signals. It made for the nearest buildings. Two sentries have not been found."
+          },
+          {
+            "title": "Rifles of little use?",
+            "text": "The War Office states that machine guns and field batteries have been moved up, and that supplies of ammunition are adequate. Gunners at the cordon are less certain. They say the creatures are hard to hit and harder to stop, and that the larger ones take many shells."
+          }
+        ],
+        "brief": {
+          "title": "SHIPPING CUT",
+          "text": "Several lines have cancelled sailings and the railways give priority to the army. Goods will be hard to move, and merchants expect trade to dwindle month by month."
+        }
+      },
+      "collapse": {
+        "ad": "WANTED\nPlaces on any train going south. Will pay in gold. Write to Box 114.",
+        "edition": "Final edition",
+        "headline": "PARIS HAS FALLEN",
+        "deck": "Government leaves for the south. The Exchange is closed. No word from London for three days.",
+        "picture": "city",
+        "caption": "The last photograph to leave the capital, taken from a train on the Orleans line.",
+        "articles": [
+          {
+            "title": "The last dispatch",
+            "text": "Our correspondent wired before the lines went dead that the outer districts were abandoned on Sunday and that the creatures were seen walking down the Avenue d'Orleans in daylight. The ministries have burned their papers. The army holds a line on the Loire, and nobody expects it to hold long."
+          },
+          {
+            "title": "Roads full of refugees",
+            "text": "Columns of people on foot, in carts and on bicycles are leaving every town within sixty miles of the city. Food is short, and farmers have stopped selling. The authorities ask the countryside to take them in, but cannot say with what."
+          }
+        ],
+        "brief": {
+          "title": "TRADE ENDS",
+          "text": "The Exchanges of Paris, Brussels and Berlin are closed until further notice. What still moves by rail is for the army. Those with a works of their own are advised to keep it running."
+        }
+      }
+    }
   }
 }
