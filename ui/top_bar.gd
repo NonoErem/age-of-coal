@@ -103,14 +103,14 @@ func refresh(running: bool, speed: int) -> void:
     money_label.add_theme_color_override("font_color", Style.BAD_TEXT if state.money_cents < 0 else Style.INK)
     var now: int = Production.current_upkeep(state)
     upkeep_label.text = "Upkeep %s/day" % Style.money0(now)
-    upkeep_label.tooltip_text = "What your buildings cost every day in their current state: upkeep of the machines, and wages of the hired workers"
+    upkeep_label.tooltip_text = "What your buildings cost a day as they stand now: machine upkeep plus the wages of hired workers"
     if Crisis.landed(state) and not state.buildings.is_empty():
         var full: int = 0
         var idle_f: float = float(state.data["balance"]["idle_upkeep_factor"])
         for ub in state.buildings:
             full += Production.upkeep_of(state.def_of(ub), str(ub["status"]), idle_f)
         if full > now:
-            upkeep_label.tooltip_text += "\nYour people work for food, and hired hands for less where your defenses keep them safe: %s a day saved (%d%%)" % [Style.money0(full - now), int(round(100.0 * float(full - now) / float(full)))]
+            upkeep_label.tooltip_text += "\nYour people work for food, and hired hands cost less where your defenses protect them: %s a day saved (%d%%)" % [Style.money0(full - now), int(round(100.0 * float(full - now) / float(full)))]
     var pt: Dictionary = People.totals(state)
     var short: int = int(pt["empty"])
     var ptext: String = "Workers %d/%d" % [int(pt["yours"]) + int(pt["hired"]), int(pt["needed"])]
@@ -125,14 +125,14 @@ func refresh(running: bool, speed: int) -> void:
     people_label.text = ptext
     var hungry: bool = state.people > 0 and People.food_days(state) < 5
     people_label.add_theme_color_override("font_color", Style.BAD_TEXT if hungry else (Style.WARN_TEXT if short > 0 or int(pt["no_tools"]) > 0 else Style.INK_SOFT))
-    var tip: Array = ["Every working building needs a crew of workers. Short of workers, it runs in proportion."]
+    var tip: Array = ["Every working building needs a crew. A short crew works in proportion."]
     tip.append("Workers: %d of the %d places filled, %d by your people and %d hired.%s" % [int(pt["yours"]) + int(pt["hired"]), int(pt["needed"]), int(pt["yours"]), int(pt["hired"]), (" %d places empty." % short) if short > 0 else ""])
-    tip.append("Hired workers are paid a wage and bring their own tools. Before the landing anyone can be hired; after it fewer come every year, and almost none where your defenses do not reach.")
+    tip.append("Hired workers are paid a wage and bring their own tools. After the landing fewer come each year, and almost none where no defense reaches.")
     if state.people > 0 or int(pt["housing"]) > 0:
-        tip.append("Your people: %d living in your shelters (room for %d). They work for food, with no wage, and each one at work wears out %s of a tool a day." % [state.people, int(pt["housing"]), str(People.tools_per_worker(state))])
+        tip.append("Your people: %d in your shelters (room for %d). They work for food, with no wage; each at work wears out %s of a tool a day." % [state.people, int(pt["housing"]), str(People.tools_per_worker(state))])
         tip.append("Today: %d at work (%d tools), %d idle for want of tools, %d idle with no place to fill." % [int(pt["yours"]), int(pt["tools_today"]), int(pt["no_tools"]), int(pt["no_job"])])
     else:
-        tip.append("Your people: nobody yet. Refugees come to your shelters once the creatures land.")
+        tip.append("Your people: none yet. Refugees come to your shelters once the creatures land.")
     tip.append("Food: %d of %d in granaries%s." % [state.food_stored(), state.food_capacity(), (", %s a day eaten" % str(snappedf(People.daily_ration(state), 0.1))) if state.people > 0 else ""])
     people_label.tooltip_text = "\n".join(tip)
     var used: int = state.stored_units()
@@ -140,7 +140,7 @@ func refresh(running: bool, speed: int) -> void:
     storage_label.text = "Store %d/%d" % [used, cap]
     var ratio: float = float(used) / float(maxi(1, cap))
     storage_label.add_theme_color_override("font_color", Style.BAD_TEXT if ratio >= 1.0 else (Style.WARN_TEXT if ratio >= 0.9 else Style.INK_SOFT))
-    storage_label.tooltip_text = "Units in store out of the room you have. Mines and factories stop when it is full and you cannot buy more than fits. Warehouses add room."
+    storage_label.tooltip_text = "Units stored, out of the room you have. When it is full, mines and factories stop and you cannot buy. Warehouses add room."
     play_button.text = "Pause" if running else "Play"
     if speed_buttons.has(speed):
         speed_buttons[speed].set_pressed_no_signal(true)

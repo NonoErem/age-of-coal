@@ -29,8 +29,8 @@ func setup(p_state) -> void:
     pay_tabs = TabBar.new()
     pay_tabs.add_tab("Build with money")
     pay_tabs.add_tab("Build with goods")
-    pay_tabs.set_tab_tooltip(0, "Pay the money price. It rises 10% for each building of the kind you own, and mines pay for their land.")
-    pay_tabs.set_tab_tooltip(1, "Pay with goods from your stock only: steel, tools, machinery, copper, rails, limestone. The goods price never changes. A mine's land is still bought with money.")
+    pay_tabs.set_tab_tooltip(0, "Pay the money price. It rises 10% for each building of that kind you own; mines also pay for their land.")
+    pay_tabs.set_tab_tooltip(1, "Pay from your stock (steel, tools, machinery and so on). The goods price never changes. A mine's land is still paid in money.")
     pay_tabs.add_theme_font_size_override("font_size", 13)
     pay_tabs.tab_changed.connect(func(i: int) -> void: set_pay("goods" if i == 1 else "money"))
     pay_tabs.visible = state.uses_materials()
@@ -153,7 +153,7 @@ func _refresh_surveys() -> void:
         var cost: int = Survey.cost(state, level)
         b.text = "%s\n%s" % [Survey.level_name(state, level), Style.money0(cost)]
         var deepest: String = "ore just under the surface" if level == 1 else "ore at every depth, the deepest and richest too"
-        b.tooltip_text = "%s\nCost %s, paid whatever is found.\nSurveys a %d by %d area around the tile you click and reveals %s.\nRevealed deposits are used like any other: pay the land, build a mine." % [Survey.level_name(state, level), Style.money0(cost), side, side, deepest]
+        b.tooltip_text = "%s\nCost %s, paid even if nothing is found.\nClick the map to survey a %d by %d area around that tile: it reveals %s.\nRevealed deposits work like any other: pay for the land, build a mine." % [Survey.level_name(state, level), Style.money0(cost), side, side, deepest]
         var col: Color = Style.INK if cost <= state.money_cents else Style.BAD_TEXT
         for k in ["font_color", "font_hover_color", "font_pressed_color"]:
             b.add_theme_color_override(k, col)
@@ -185,37 +185,37 @@ func refresh() -> void:
         if int(def.get("crew", 0)) > 0:
             tip.append("Needs a crew of %d. Short of workers, it works in proportion" % int(def["crew"]))
         if Crisis.enabled(state):
-            tip.append("Once the creatures land, hired labour gets cheaper on ground your supplied defenses protect, but fewer come every year")
+            tip.append("After the landing, hired labour is cheaper where a supplied defense protects, but scarcer each year")
         if int(def["upkeep_per_day"]) > 0:
             tip.append("Upkeep %s a day (%s when idle)" % [Style.money(int(def["upkeep_per_day"])), Style.money(int(round(float(def["upkeep_per_day"]) * idle)))])
         if def["kind"] == "wall":
-            tip.append("Creatures cannot cross it: they walk round, and break through only when there is no way round")
-            tip.append("%d health. Mends %d a day on days nothing hits it, for free. No crew, no upkeep" % [int(def["health"]), int(def["mend_per_day"])])
-            tip.append("Click and drag to build a line. Goes on free ground")
+            tip.append("Creatures walk round it, and break through only if there is no way round")
+            tip.append("%d health. Mends %d a day when nothing hits it, for free. No crew, no upkeep" % [int(def["health"]), int(def["mend_per_day"])])
+            tip.append("Drag to build a line. Goes on free ground")
         elif def["kind"] == "track":
-            tip.append("One tile of railway. Lay tiles edge to edge from a gate on the map edge, past a warehouse: an open line raises the daily shipping limit")
-            tip.append("Click and drag to lay several. Cut or damaged track breaks the line")
+            tip.append("One tile of railway. Lay tiles edge to edge from a gate on the map edge, past a warehouse: an open line raises the shipping limit")
+            tip.append("Drag to lay several. Damaged or missing track breaks the line")
         elif def["kind"] == "defense":
             tip.append("Fires at the nearest creature within %d tiles: %d damage a day" % [int(def["range"]), int(def["damage"])])
-            tip.append("Uses %s on each day it fires. No ammunition, no fire" % Style.items_text(def.get("ammo", {}), res))
+            tip.append("Uses %s on each day it fires. With none, it does not fire" % Style.items_text(def.get("ammo", {}), res))
             tip.append("%d health. Keeps firing while damaged" % int(def.get("health", 150)))
-            tip.append("Goes on free ground. Put it where the creatures will come")
+            tip.append("Goes on free ground, where the creatures will come")
         elif def["kind"] == "shelter":
-            tip.append("Houses %d of your people once the creatures have landed. They work for food, with no wage" % int(def["housing"]))
-            tip.append("Refugees only come and stay where a supplied defense reaches the shelter, and while you have food")
-            tip.append("Each person eats %s food a day, from your granaries" % str(float(state.data["balance"]["people"]["ration"])))
+            tip.append("Houses %d of your people after the landing. They work for food, with no wage" % int(def["housing"]))
+            tip.append("They come and stay only where a supplied defense reaches the shelter, and while you have food")
+            tip.append("Each eats %s food a day, from your granaries" % str(float(state.data["balance"]["people"]["ration"])))
             tip.append("%d health. Goes on free ground" % int(def.get("health", 110)))
         elif def["kind"] == "granary":
-            tip.append("Keeps %d food. Food keeps nowhere else, and spoils %s%% a day here" % [int(def["food_capacity"]), str(snappedf(float(def.get("spoil_per_day", 0.0)) * 100.0, 0.01))])
+            tip.append("Keeps %d food (food keeps nowhere else), spoiling %s%% a day" % [int(def["food_capacity"]), str(snappedf(float(def.get("spoil_per_day", 0.0)) * 100.0, 0.01))])
             for u in def.get("upgrades", []):
-                tip.append("Upgrade, once built: %s, keeps %d food, spoils %s%% a day" % [str(u["name"]), int(u["food_capacity"]), str(snappedf(float(u["spoil_per_day"]) * 100.0, 0.01))])
+                tip.append("Upgrade once built: %s, keeps %d food, spoils %s%% a day" % [str(u["name"]), int(u["food_capacity"]), str(snappedf(float(u["spoil_per_day"]) * 100.0, 0.01))])
             tip.append("Goes on free ground")
         elif def["kind"] == "light":
             tip.append("Lights every defense within %d tiles, so they aim as well at night as by day" % int(def["range"]))
-            tip.append("In the dark, unlit defenses hit up to %d%% less. Burns %s a night" % [int(round(float(state.data["crisis"].get("darkness", {}).get("max_penalty", 0.0)) * 100.0)), Style.items_text(def.get("supplies", {}), res)])
+            tip.append("Without light, defenses hit up to %d%% less. Burns %s a night" % [int(round(float(state.data["crisis"].get("darkness", {}).get("max_penalty", 0.0)) * 100.0)), Style.items_text(def.get("supplies", {}), res)])
             tip.append("%d health. Goes on free ground" % int(def.get("health", 120)))
         elif def["kind"] == "storage":
-            tip.append("Adds room for %d more units of anything" % int(def["capacity"]))
+            tip.append("Adds room for %d more units of any goods" % int(def["capacity"]))
             tip.append("Goes on free ground")
         elif def["kind"] == "extractor":
             tip.append("Makes %s a day, times the deposit's richness" % Style.items_text(def["outputs"], res))

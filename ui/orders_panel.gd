@@ -90,7 +90,7 @@ func setup(p_state) -> void:
     limit_box.value = 0
     limit_box.prefix = "$"
     limit_box.custom_minimum_size = Vector2(110, 0)
-    limit_box.tooltip_text = "0 means no limit. Otherwise a day is skipped when the average price would be on the wrong side of it."
+    limit_box.tooltip_text = "0 means no limit. Otherwise a day is skipped when the average price is on the wrong side of it."
     limit_box.value_changed.connect(func(_v: float) -> void: _update_preview())
     row3.add_child(limit_box)
 

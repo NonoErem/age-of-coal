@@ -230,7 +230,7 @@ func _update_preview() -> void:
         lines.append("You already have this kind of rule for %s. Delete it first." % _res_name(id))
         warn = true
     elif not clash.is_empty():
-        lines.append("It would clash with your rule to %s: keeping more than you would sell buys and sells the same units every day." % _describe(str(clash["kind"]), id, int(clash["level"])))
+        lines.append("This clashes with your rule to %s: keeping more than you would sell buys and sells the same units every day." % _describe(str(clash["kind"]), id, int(clash["level"])))
         warn = true
     preview.text = "\n".join(lines)
     preview.add_theme_color_override("font_color", Style.WARN_TEXT if warn else Style.INK)

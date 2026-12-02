@@ -85,4 +85,4 @@ func refresh() -> void:
         box.add_child(_label("%s, days %d to %d: %s" % [str(def["name"]), int(e["start_day"]), int(e["end_day"]), MarketEvents.effects_text(e["effects"], state.data["resources"])], 12, Style.INK_SOFT))
 
     box.add_child(HSeparator.new())
-    box.add_child(_label("While an event runs, clients make no new offers for the goods it affects, and their old offers are withdrawn when it is announced. Events that crash prices are likelier the bigger you are in that market.", 12, Style.INK_SOFT))
+    box.add_child(_label("While an event runs, clients make no new offers for the goods it affects, and old offers are withdrawn when it is announced. Events that crash prices are likelier the bigger your share of that market.", 12, Style.INK_SOFT))

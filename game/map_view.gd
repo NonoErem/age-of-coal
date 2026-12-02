@@ -81,7 +81,7 @@ func _add_zoom_buttons() -> void:
     cover.text = "Cover"
     cover.toggle_mode = true
     cover.focus_mode = Control.FOCUS_NONE
-    cover.tooltip_text = "Show the ground your defenses can reach (C)"
+    cover.tooltip_text = "Show the ground your defenses reach (C)"
     cover.custom_minimum_size = Vector2(52, 26)
     cover.add_theme_font_size_override("font_size", 13)
     cover.toggled.connect(func(on: bool) -> void:
@@ -93,7 +93,7 @@ func _add_zoom_buttons() -> void:
     prob.text = "Problems"
     prob.toggle_mode = true
     prob.focus_mode = Control.FOCUS_NONE
-    prob.tooltip_text = "Ring every building that is stopped, paused, short of workers, damaged, unprotected or out of ammunition, and dim the rest (X)"
+    prob.tooltip_text = "Ring buildings that are stopped, paused, short of workers, damaged, unprotected or out of ammunition, and dim the rest (X)"
     prob.custom_minimum_size = Vector2(74, 26)
     prob.add_theme_font_size_override("font_size", 13)
     prob.toggled.connect(func(on: bool) -> void:
@@ -105,7 +105,7 @@ func _add_zoom_buttons() -> void:
     fold.text = "Fold"
     fold.toggle_mode = true
     fold.focus_mode = Control.FOCUS_NONE
-    fold.tooltip_text = "Fold away the side panel and the log for a bigger map, or bring them back (F)"
+    fold.tooltip_text = "Fold away the side panel and log for a bigger map, or bring them back (F)"
     fold.custom_minimum_size = Vector2(46, 26)
     fold.add_theme_font_size_override("font_size", 13)
     fold.toggled.connect(func(on: bool) -> void: fold_toggled.emit(on))

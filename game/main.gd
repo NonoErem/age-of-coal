@@ -103,7 +103,7 @@ func _ready() -> void:
 
 
 func _welcome() -> void:
-    event_log.add("Welcome. You have %s, 50 coal, 20 iron ore, 8 steel and 14 tools. Every building can be paid with money or with goods (the two tabs above the build bar). Pick a mine at the bottom left, then click a deposit on the map. Shipping is limited to 60 units of each good a day: only railways raise it. The Contracts tab has a first job waiting. You can keep %d units: sell stock or build warehouses. Select a mine to upgrade it. Esc opens the menu to save or load." % [Style.money0(state.money_cents), state.capacity()], "info", state.day)
+    event_log.add("Welcome. You start with %s, %s. Pick a mine at the bottom left and click a deposit on the map; pay with money or goods (the two tabs above the build bar). Shipping is limited to %d units a day in all, and only railways raise it. The Contracts tab has a first job waiting. The yard holds %d units: sell stock or build warehouses. Select a mine to upgrade it. Esc opens the menu." % [Style.money0(state.money_cents), Style.items_text(state.data["balance"]["start_inventory"], state.data["resources"]), int(state.data["balance"]["shipping"]["base_cap"]), state.capacity()], "info", state.day)
 
 
 # ---------- building the screen ----------
@@ -722,7 +722,7 @@ func _log_day() -> void:
             "paused":
                 log_message("%s at (%d, %d) is paused: missing %s." % [name_text, int(e["x"]), int(e["y"]), Style.names_text(e["missing"], res)], "warn")
             "blocked":
-                log_message("%s at (%d, %d) stopped: the store is full, or holds as much of this good as a mine may fill (half the store). Sell some or build a warehouse." % [name_text, int(e["x"]), int(e["y"])], "warn")
+                log_message("%s at (%d, %d) stopped: the store is full, or this good already fills half of it (the most a mine may take). Sell some or build a warehouse." % [name_text, int(e["x"]), int(e["y"])], "warn")
             "resumed":
                 log_message("%s at (%d, %d) is running again." % [name_text, int(e["x"]), int(e["y"])], "good")
             "depleted":
@@ -781,20 +781,20 @@ func _log_people() -> void:
     for n in state.people_news:
         match str(n["kind"]):
             "first":
-                log_message("The first refugees have come to your shelters: %d of them. They work for food, with no wage, and take places in your crews before anyone is hired." % int(n["count"]), "good")
+                log_message("The first refugees have arrived: %d. They work for food, with no wage, and fill crew places before anyone is hired." % int(n["count"]), "good")
             "full":
-                log_message("Your shelters are full: %d people live with you. More shelters, on defended ground, would house more." % int(n["count"]), "info")
+                log_message("Your shelters are full: %d people live with you. More shelters on defended ground would house more." % int(n["count"]), "info")
             "hungry":
                 log_message("Your people are going hungry! %d left today. Buy food, and build granaries to keep it." % int(n["left"]), "bad")
             "homeless":
                 log_message("%d of your people lost their shelter and left." % int(n["left"]), "warn")
             "unsafe":
-                _telegram("THE GUNS ARE SILENT", "No supplied defense protects some of your shelters any more: %d people live in them. Every day a tenth of them will leave, and no one new will come, until a defense with ammunition covers them again.\n\nBuy or make munitions, or build a defense next to them." % int(n["scared"]))
-                log_message("%d of your people are in shelters no supplied defense protects: a tenth of them leave each day (%d today). Bring munitions or build a defense." % [int(n["scared"]), int(n["left"])], "bad")
+                _telegram("THE GUNS ARE SILENT", "No supplied defense protects some of your shelters any more: %d people live in them. A tenth of them will leave every day, and no one new will come, until a defense with ammunition covers them again.\n\nBuy or make munitions, or build a defense beside them." % int(n["scared"]))
+                log_message("%d of your people are in shelters no supplied defense protects: a tenth leave each day (%d today). Bring munitions or build a defense." % [int(n["scared"]), int(n["left"])], "bad")
             "safe_again":
                 log_message("Your shelters are protected again. Nobody else is leaving.", "good")
             "ammo_low":
-                log_message("Munitions are running low: %d left, %d fired today, about %d day%s. When they run out the defenses fall silent and your shelters are no longer protected." % [int(n["stock"]), int(n["used"]), int(n["days"]), "" if int(n["days"]) == 1 else "s"], "bad")
+                log_message("Munitions are running low: %d left, %d fired today, about %d day%s. When they run out the defenses fall silent and your shelters lose their protection." % [int(n["stock"]), int(n["used"]), int(n["days"]), "" if int(n["days"]) == 1 else "s"], "bad")
 
 
 func _log_crisis() -> void:

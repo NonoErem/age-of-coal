@@ -125,7 +125,7 @@ func refresh() -> void:
         b.text = "Accept"
         b.disabled = state.active_contracts.size() >= max_active
         if b.disabled:
-            b.tooltip_text = "You can have %d contracts running at once" % max_active
+            b.tooltip_text = "At most %d contracts at once" % max_active
         b.pressed.connect(func() -> void: accept(oid))
         row.add_child(b)
         v.add_child(row)

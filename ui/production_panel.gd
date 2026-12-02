@@ -191,7 +191,7 @@ func refresh() -> void:
     box.add_child(HSeparator.new())
     box.add_child(_heading("Stock changes, last day"))
     var flows: Dictionary = state.last_flows
-    var expl: Label = _label("Made: by your mines and factories. Used: by factories, searchlights, guns, your people, building and repairs, spoilage and losses. Before trade = made - used: what your works alone add or take. Traded: bought and sold at the market (by hand and automation) and delivered on contracts. After trade = before trade + traded: exactly how the stock moved. Hover a number for the detail.", 11, Style.INK_SOFT)
+    var expl: Label = _label("Made: by your mines and factories. Used: by factories, searchlights, guns, your people, building, repairs, spoilage and losses. Before trade = made - used. Traded: bought and sold on the market (by hand or automation) and delivered on contracts. After trade = before trade + traded: exactly how your stock moved. Hover a number for the detail.", 11, Style.INK_SOFT)
     expl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     box.add_child(expl)
     var head := HBoxContainer.new()
@@ -271,18 +271,18 @@ func refresh() -> void:
         tl2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         tot.add_child(tl2)
         var vb: Label = _label("before trade %s" % _signed_money(value_before), 12, Style.GOOD_TEXT if value_before >= 0.0 else Style.BAD_TEXT)
-        vb.tooltip_text = "What your works added to (or took from) your stock, valued at today's market prices."
+        vb.tooltip_text = "What your works alone added to (or took from) your stock, at today's prices."
         vb.mouse_filter = Control.MOUSE_FILTER_PASS
         tot.add_child(vb)
         var va: Label = _label("after trade %s" % _signed_money(value_after), 12, Style.GOOD_TEXT if value_after >= 0.0 else Style.BAD_TEXT)
-        va.tooltip_text = "The same after the day's buying, selling and contracts: the money side of those shows in your cash instead."
+        va.tooltip_text = "The same after the day's trades. Their money shows in your cash instead."
         va.mouse_filter = Control.MOUSE_FILTER_PASS
         tot.add_child(va)
         box.add_child(tot)
     if state.last_flow_end.is_empty():
         box.add_child(_label("The changes appear after the first day.", 12, Style.INK_SOFT))
     else:
-        box.add_child(_label("Counted from the end of the day before (your own trades in between included) to the end of day %d. Trades you make now count for the next day." % (state.day - 1), 11, Style.INK_SOFT))
+        box.add_child(_label("Covers the day that ended with day %d, your trades in between included. Trades you make now count for the next day." % (state.day - 1), 11, Style.INK_SOFT))
 
     # ----- workers and people -----
     box.add_child(HSeparator.new())

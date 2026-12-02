@@ -186,13 +186,13 @@ func refresh() -> void:
     detail_title.text = "%s: %s" % [name_text, Style.money(int(m.spot_price(id2)))]
     detail_sub.text = "Base %s. Trend x%.2f. Pressure x%.2f. Depth %d." % [
         Style.money(int(m.base_price(id2))), float(m.trend[id2]), float(m.pressure[id2]), int(m.depth(id2))]
-    detail_sub.tooltip_text = "Trend: the slow market drift. Pressure: below 1 means your own sales have pushed the price down; it recovers by 10% of the gap each day. Depth: how many units the market absorbs before the price moves a lot."
+    detail_sub.tooltip_text = "Trend: the slow drift of the market. Pressure: below 1 means your sales have pushed the price down; it recovers 10% of the gap a day. Depth: how many units the market absorbs before the price moves much."
     detail_sub.mouse_filter = Control.MOUSE_FILTER_STOP
     var share_pct: float = m.share(id2) * 100.0
     var strength: float = m.impact_factor(id2) * 100.0
     detail_share.text = "You are %.1f%% of this market, so your trades move the price at %d%% strength." % [share_pct, int(round(strength))]
     detail_share.add_theme_color_override("font_color", Style.INK_SOFT if strength < 50.0 else Style.WARN_TEXT)
-    detail_share.tooltip_text = "The market trades %d units of this a day. Your presence is what you produce beyond your own needs plus what you trade, averaged over about 10 days. A small company barely moves prices. At a quarter of the market you move them at full strength." % int(m.market_volume(id2))
+    detail_share.tooltip_text = "The market trades %d units of this a day. Your presence is what you produce beyond your own needs plus what you trade, averaged over about 10 days. A small company barely moves prices; at a quarter of the market you move them at full strength." % int(m.market_volume(id2))
     var lines: Array = []
     for t in MarketEvents.touching(state, id2):
         lines.append(_event_line(t["event"], t["status"], id2))

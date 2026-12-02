@@ -229,6 +229,7 @@ Everything in this document is in 1.0. The last stretch before it added:
 - **One shipping allowance** for all goods together (180 a day, gates +270 / +360 / +600, 900 at the landing), instead of one per good.
 - **Storage fix:** a mine stops once its good takes half the store, so a rich coal mine cannot starve buying and the factories.
 - **The crisis at night:** the dusk colour gradient, burning ruins, creatures shown only in searchlight ground, sweeping searchlight beams, and the desk lamp on the interface.
+- **Clearer text:** the tooltips, panel explanations and log messages were rewritten shorter and plainer, and the welcome message now reads the start stock and shipping limit from the data (it still said 60 units of each good).
 - **Lag spikes:** the fps and spike readout, and the fixes it led to (hover layer, grouped Production list, staffing and upkeep in one pass).
 
 ## Not built yet

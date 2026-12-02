@@ -84,7 +84,7 @@ func setup() -> void:
     display_label.add_theme_font_size_override("font_size", 15)
     display_row.add_child(display_label)
     window_pick = OptionButton.new()
-    window_pick.tooltip_text = "Window size. A window too big for the screen is shrunk to fit."
+    window_pick.tooltip_text = "Window size. One too big for the screen shrinks to fit."
     for key in DisplaySettings.WINDOW_ORDER:
         window_pick.add_item(DisplaySettings.label(key))
     window_pick.item_selected.connect(_on_display_pick)
@@ -96,7 +96,7 @@ func setup() -> void:
     scale_pick.item_selected.connect(_on_display_pick)
     display_row.add_child(scale_pick)
     night_pick = OptionButton.new()
-    night_pick.tooltip_text = "How dark the screen gets when night falls with the invasion. Lighter keeps the mood and rests the eyes."
+    night_pick.tooltip_text = "How dark the screen gets as night falls with the invasion. Lighter rests the eyes."
     for nt in DisplaySettings.NIGHTS:
         night_pick.add_item("Night %d%%" % int(round(float(nt) * 100.0)))
     night_pick.item_selected.connect(func(i: int) -> void: night_changed.emit(float(DisplaySettings.NIGHTS[i])))
@@ -104,7 +104,7 @@ func setup() -> void:
 
     smoke_check = CheckBox.new()
     smoke_check.text = "Chimney smoke (animated)"
-    smoke_check.tooltip_text = "Smoke drifting from running works. Turn it off if the game feels slow on a very large base."
+    smoke_check.tooltip_text = "Smoke from running works. Turn it off if a very large base feels slow."
     smoke_check.add_theme_font_size_override("font_size", 13)
     smoke_check.toggled.connect(func(on: bool) -> void:
         if not _quiet:
@@ -113,7 +113,7 @@ func setup() -> void:
 
     sweep_check = CheckBox.new()
     sweep_check.text = "Searchlights sweep (animated)"
-    sweep_check.tooltip_text = "A pale beam turns slowly inside each lit searchlight's ground at night. The lit ground itself is the same either way."
+    sweep_check.tooltip_text = "A pale beam turns slowly inside each lit searchlight's ground at night. The lit ground is the same either way."
     sweep_check.add_theme_font_size_override("font_size", 13)
     sweep_check.toggled.connect(func(on: bool) -> void:
         if not _quiet:
@@ -131,7 +131,7 @@ func setup() -> void:
 
     perf_check = CheckBox.new()
     perf_check.text = "Show fps and lag spikes"
-    perf_check.tooltip_text = "A small readout in the top left corner: frames a second, the longest recent frame, and how many lag spikes there were in the last 10 seconds."
+    perf_check.tooltip_text = "A readout in the top left: frames a second, the longest recent frame, and lag spikes in the last 10 seconds."
     perf_check.add_theme_font_size_override("font_size", 13)
     perf_check.toggled.connect(func(on: bool) -> void:
         if not _quiet:
