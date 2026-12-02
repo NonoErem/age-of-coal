@@ -53,10 +53,10 @@ func put(gs, id: String, x: int, y: int) -> Dictionary:
     return gs.building_by_uid(int(r["uid"]))
 
 
-func line_to_warehouse(gs, gate_y: int = 10) -> Array:
-    # West gate is at (0, 10): track on (1..5, 10), a warehouse at (5, 11) beside the last tile.
+func line_to_warehouse(gs, gate_y: int = 12) -> Array:
+    # West gate is at (2, 12): track on (3..7, 12), a warehouse at (7, 13) beside the last tile.
     var tiles: Array = []
-    for x in range(1, 6):
+    for x in range(3, 8):
         tiles.append(put(gs, "track", x, gate_y))
     return tiles
 
@@ -118,11 +118,11 @@ func _init() -> void:
     var poor = game(0, 100)
     poor.inventory["limestone"] = 20
     poor.inventory["steel"] = 1
-    check(poor.build("wall", 10, 8, "goods")["ok"] and poor.money_cents == 100, "with goods you can build with no money at all")
+    check(poor.build("wall", 12, 10, "goods")["ok"] and poor.money_cents == 100, "with goods you can build with no money at all")
     var debt = game(0, -50000)
     debt.inventory["limestone"] = 20
     debt.inventory["steel"] = 1
-    check(debt.build("wall", 10, 8, "goods")["ok"] and debt.money_cents == -50000, "even in debt")
+    check(debt.build("wall", 12, 10, "goods")["ok"] and debt.money_cents == -50000, "even in debt")
     var dm: Dictionary = debt.data["map"]["deposits"]["coal_2"]
     debt.inventory["tools"] = 20
     debt.inventory["steel"] = 20
@@ -161,23 +161,23 @@ func _init() -> void:
 
     print("Railways")
     var w = rich(game())
-    var t1: Dictionary = put(w, "track", 3, 10)
-    check(Rails.shipping_bonus(w) == 0 and Rails.connected_gate(w, 3, 10) == "", "a lone tile that does not touch a gate is cut off")
-    check(w.build("track", 0, 10)["reason"] == "railhead_tile", "the gate tile itself cannot be built on")
+    var t1: Dictionary = put(w, "track", 5, 12)
+    check(Rails.shipping_bonus(w) == 0 and Rails.connected_gate(w, 5, 12) == "", "a lone tile that does not touch a gate is cut off")
+    check(w.build("track", 2, 12)["reason"] == "railhead_tile", "the gate tile itself cannot be built on")
     w.demolish(int(t1["uid"]))
     var tiles: Array = line_to_warehouse(w)
-    check(Rails.connected_gate(w, 5, 10) == "west_gate", "track laid edge to edge from the gate is joined to it")
+    check(Rails.connected_gate(w, 7, 12) == "west_gate", "track laid edge to edge from the gate is joined to it")
     check(w.shipping_bonus() == 0 and w.market.trade_cap == 60, "but a line that reaches no warehouse opens nothing")
-    var wh: Dictionary = put(w, "warehouse", 5, 11)
+    var wh: Dictionary = put(w, "warehouse", 7, 13)
     check(w.shipping_bonus() == 90 and w.market.trade_cap == 150, "a warehouse beside it opens the line: +90 a day, 150 in all (%d)" % w.market.trade_cap)
     check(w.market.trade_room("coal") == 150, "and the new room is there at once")
-    var wh2: Dictionary = put(w, "warehouse", 4, 9)
+    var wh2: Dictionary = put(w, "warehouse", 6, 11)
     check(w.shipping_bonus() == 115 and w.market.trade_cap == 175, "a second warehouse on the line adds 25 (%d)" % w.market.trade_cap)
     var cut: Dictionary = tiles[2]
     var cut_uid: int = int(cut["uid"])
     w.demolish(cut_uid)
     check(w.shipping_bonus() == 0 and w.market.trade_cap == 60, "one tile missing cuts the line: back to 60")
-    put(w, "track", 3, 10)
+    put(w, "track", 5, 12)
     check(w.shipping_bonus() == 115, "lay it again and the line is back")
     var diag: Dictionary = tiles[0]
     diag["health"] = 10
@@ -186,38 +186,38 @@ func _init() -> void:
     var rep_r: Dictionary = w.repair(int(diag["uid"]))
     check(rep_r["ok"] and w.shipping_bonus() == 115 and w.market.trade_cap == 175, "repair it and it works again")
     var far = rich(game())
-    for x in range(1, 4):
-        put(far, "track", x, 10)
-    put(far, "track", 4, 9)    # diagonal: not joined
-    put(far, "warehouse", 5, 12)
+    for x in range(3, 6):
+        put(far, "track", x, 12)
+    put(far, "track", 6, 11)    # diagonal: not joined
+    put(far, "warehouse", 7, 14)
     check(far.shipping_bonus() == 0, "track joined only at a corner is not a line")
     check(not w.set_building_stopped(int(tiles[0]["uid"]), true)["ok"], "track cannot be stopped")
     var cost1: int = w.build_cost("track")
-    for x in range(6, 12):
-        put(w, "track", x, 10)
+    for x in range(8, 14):
+        put(w, "track", x, 12)
     check(w.build_cost("track") == cost1 and cost1 == 30000, "every tile costs the same ($300, or one rail), however long the line")
     check(w.build_materials("track") == {"rails": 1}, "with goods: one rail")
     var landed_w = rich(game(landing + 180))
     line_to_warehouse(landed_w)
-    put(landed_w, "warehouse", 5, 11)
+    put(landed_w, "warehouse", 7, 13)
     check(landed_w.market.trade_cap == 75, "after the landing a line's allowance halves too: (60 + 90) / 2 = %d" % landed_w.market.trade_cap)
     var e = rich(game())
-    put(e, "track", 38, 12)
-    for x in range(20, 39):
-        put(e, "track", x, 11)
-    put(e, "warehouse", 20, 12)
-    check(Rails.connected_gate(e, 20, 11) == "east_gate" and e.shipping_bonus() == 200, "a long line to the east gate is worth more: +200 (%d)" % e.shipping_bonus())
+    put(e, "track", 40, 14)
+    for x in range(22, 41):
+        put(e, "track", x, 13)
+    put(e, "warehouse", 22, 14)
+    check(Rails.connected_gate(e, 22, 13) == "east_gate" and e.shipping_bonus() == 200, "a long line to the east gate is worth more: +200 (%d)" % e.shipping_bonus())
 
     print("Tools for your own people")
     var gt = rich(game(landing))
     gt.inventory["food"] = 500
     gt.inventory["munitions"] = 100
-    var shel: Dictionary = put(gt, "shelter", 10, 8)
-    var sg = gt.building_at(10, 8)
-    put(gt, "field_battery", 11, 8)
-    put(gt, "granary", 9, 8)
+    var shel: Dictionary = put(gt, "shelter", 12, 10)
+    var sg = gt.building_at(12, 10)
+    put(gt, "field_battery", 13, 10)
+    put(gt, "granary", 11, 10)
     gt.inventory["tools"] = 500
-    var oven: Dictionary = put(gt, "coke_oven", 12, 7)
+    var oven: Dictionary = put(gt, "coke_oven", 14, 9)
     gt.inventory["tools"] = 0
     gt.inventory["munitions"] = 100
     gt.inventory["food"] = 300
@@ -228,7 +228,7 @@ func _init() -> void:
     gt.inventory["tools"] = 40
     People.staff(gt)
     check(int(oven["crew_yours"]) == 5 and int(oven["crew_hired"]) == 0, "with tools they take the crew")
-    var bat: Dictionary = gt.building_at(11, 8)
+    var bat: Dictionary = gt.building_at(13, 10)
     check(int(bat["crew_yours"]) == 5, "defenses first")
     var at_work: int = 0
     for b in gt.buildings:
@@ -271,14 +271,14 @@ func _init() -> void:
     People.staff(gt)
     check(People.at_work(gt) == 0 and People.toolless(gt) == mini(gt.people, int(People.totals(gt)["needed"])), "with no tools nobody of yours can work (%d idle for tools)" % People.toolless(gt))
     var pre = rich(game(10))
-    var o2: Dictionary = put(pre, "coke_oven", 12, 7)
+    var o2: Dictionary = put(pre, "coke_oven", 14, 9)
     pre.inventory["tools"] = 0
     People.staff(pre)
     check(int(o2["crew_hired"]) == 5 and People.crew_ratio(pre, o2) == 1.0, "hired workers need no tools: before the landing a full hired crew works with none in stock")
 
     print("Saving")
     var sv: Dictionary = w.to_dict()
-    check(int(sv["version"]) == 12, "saves are version 12")
+    check(int(sv["version"]) == 13, "saves are version 13")
     var back_g = GameState.new(real_data(), 1)
     check(back_g.load_dict(sv), "a game with track loads")
     check(back_g.shipping_bonus() == w.shipping_bonus() and back_g.count_owned("track") == w.count_owned("track"), "with its railway and shipping limit")

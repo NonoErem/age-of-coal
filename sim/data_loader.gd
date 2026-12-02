@@ -113,6 +113,7 @@ static func validate(data: Dictionary) -> Array:
     else:
         var w: int = int(map["width"])
         var h: int = int(map["height"])
+        var mg: int = int(map.get("margin", 0))
         var sv: Array = map.get("start_view", [0, 0])
         if sv.size() != 2 or int(sv[0]) < 0 or int(sv[1]) < 0 or int(sv[0]) >= w or int(sv[1]) >= h:
             errors.append("map: start_view must be a tile inside the map")
@@ -126,6 +127,8 @@ static func validate(data: Dictionary) -> Array:
             var key: String = "%d,%d" % [x, y]
             if x < 0 or y < 0 or x >= w or y >= h:
                 errors.append("deposit %s: position (%d,%d) is outside the map" % [id, x, y])
+            elif x < mg or y < mg or x >= w - mg or y >= h - mg:
+                errors.append("deposit %s: position (%d,%d) is in the open country at the edge" % [id, x, y])
             if seen.has(key):
                 errors.append("deposit %s: same tile as %s" % [id, seen[key]])
             seen[key] = id
@@ -254,8 +257,11 @@ static func validate(data: Dictionary) -> Array:
     for g in heads:
         var gx: int = int(g.get("x", -1))
         var gy: int = int(g.get("y", -1))
-        if gx != 0 and gy != 0 and gx != int(data["map"]["width"]) - 1 and gy != int(data["map"]["height"]) - 1:
-            errors.append("railhead %s is not on the edge of the map" % str(g.get("id", "?")))
+        var mg2: int = int(data["map"].get("margin", 0))
+        var wm: int = int(data["map"]["width"]) - 1 - mg2
+        var hm: int = int(data["map"]["height"]) - 1 - mg2
+        if gx < mg2 or gy < mg2 or gx > wm or gy > hm or (gx != mg2 and gy != mg2 and gx != wm and gy != hm):
+            errors.append("railhead %s is not on the edge of the playable ground" % str(g.get("id", "?")))
         if int(g.get("bonus", 0)) < 1:
             errors.append("railhead %s needs a bonus of at least 1" % str(g.get("id", "?")))
         if seen_heads.has(Vector2i(gx, gy)):

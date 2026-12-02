@@ -115,16 +115,16 @@ func test_reveal_rules() -> void:
     var gs = GameState.new(fresh_data(), 1)
     gs.money_cents = 100000000
     var d: Dictionary = gs.data["map"]["deposits"]
-    # coal_d1_a is at (14, 3): shallow. coal_d2_a at (22, 13): deep.
-    var r1: Dictionary = gs.survey(14, 3, 1)
+    # coal_d1_a is at (16, 5): shallow. coal_d2_a at (24, 15): deep.
+    var r1: Dictionary = gs.survey(16, 5, 1)
     check(r1["ok"] and r1["found"].has("coal_d1_a"), "a shallow survey on a shallow deposit finds it")
-    check(gs.deposit_id_at(14, 3) == "coal_d1_a", "and the tile now has a deposit")
+    check(gs.deposit_id_at(16, 5) == "coal_d1_a", "and the tile now has a deposit")
     var gd = GameState.new(fresh_data(), 1)
     gd.money_cents = 100000000
-    var r2: Dictionary = gd.survey(22, 13, 1)
+    var r2: Dictionary = gd.survey(24, 15, 1)
     check(r2["ok"] and r2["found"].is_empty(), "a shallow survey over a deep deposit finds nothing, and still costs money")
-    check(gd.deposit_id_at(22, 13) == "", "the deep deposit stays hidden")
-    var r3: Dictionary = gd.survey(22, 13, 2)
+    check(gd.deposit_id_at(24, 15) == "", "the deep deposit stays hidden")
+    var r3: Dictionary = gd.survey(24, 15, 2)
     check(r3["ok"] and r3["found"].has("coal_d2_a"), "a deep survey of the same place finds it")
     # Area: radius 3 means a 7x7 square.
     var a: Rect2i = Survey.area(gs, 20, 12)
@@ -134,14 +134,14 @@ func test_reveal_rules() -> void:
     # A deposit just outside the area is not revealed.
     var ge = GameState.new(fresh_data(), 1)
     ge.money_cents = 100000000
-    var r4: Dictionary = ge.survey(14, 7, 1)  # covers y 4..10: coal_d1_a at y=3 is outside
-    check(not r4["found"].has("coal_d1_a") and ge.deposit_id_at(14, 3) == "", "a deposit just outside the area is not revealed")
-    var r5: Dictionary = ge.survey(14, 6, 1)  # covers y 3..9: now inside
+    var r4: Dictionary = ge.survey(16, 9, 1)  # covers y 6..12: coal_d1_a at y=5 is outside
+    check(not r4["found"].has("coal_d1_a") and ge.deposit_id_at(16, 5) == "", "a deposit just outside the area is not revealed")
+    var r5: Dictionary = ge.survey(16, 8, 1)  # covers y 5..11: now inside
     check(r5["found"].has("coal_d1_a"), "move the area and it is found")
     # A deep survey also reveals shallow ones in its area, and old visible ones are not 'found' again.
     var gx = GameState.new(fresh_data(), 1)
     gx.money_cents = 100000000
-    var r6: Dictionary = gx.survey(24, 15, 2)  # covers 21..27 x 12..18: coal_d2_a (22,13), coal_d1_b (24,18), limestone_1? (24,13 is old)
+    var r6: Dictionary = gx.survey(26, 17, 2)  # covers 23..29 x 14..20: coal_d2_a (24,15), coal_d1_b (26,20), limestone_1? (26,15 is old)
     check(r6["found"].has("coal_d2_a") and r6["found"].has("coal_d1_b"), "a deep survey finds both depths in its area")
     check(not r6["found"].has("limestone_1"), "and never reports what you could already see")
 
@@ -152,31 +152,31 @@ func test_costs_and_refusals() -> void:
     var c1: int = Survey.cost(gs, 1)
     var c2: int = Survey.cost(gs, 2)
     var before: int = gs.money_cents
-    gs.survey(14, 3, 1)
+    gs.survey(16, 5, 1)
     check(before - gs.money_cents == c1, "a shallow survey costs exactly its price")
     before = gs.money_cents
-    gs.survey(14, 3, 2)
+    gs.survey(16, 5, 2)
     check(before - gs.money_cents == c2, "a deep one on the same place costs its own price")
-    check(gs.survey(14, 3, 2)["reason"] == "already_surveyed", "doing the same deep survey twice is refused")
-    check(gs.survey(14, 3, 1)["reason"] == "already_surveyed", "and so is a shallow one over a deeper survey")
+    check(gs.survey(16, 5, 2)["reason"] == "already_surveyed", "doing the same deep survey twice is refused")
+    check(gs.survey(16, 5, 1)["reason"] == "already_surveyed", "and so is a shallow one over a deeper survey")
     before = gs.money_cents
     check(gs.money_cents == before, "a refused survey costs nothing")
     var poor = GameState.new(fresh_data(), 1)
     poor.money_cents = c1 - 1
-    var rp: Dictionary = poor.survey(14, 3, 1)
+    var rp: Dictionary = poor.survey(16, 5, 1)
     check(rp["reason"] == "insufficient_funds" and poor.money_cents == c1 - 1 and poor.survey_tiles.is_empty(), "not enough cash: nothing is paid and nothing is surveyed")
     check(gs.survey(-1, 3, 1)["reason"] == "out_of_bounds" and gs.survey(99, 3, 1)["reason"] == "out_of_bounds", "off the map is refused")
-    check(gs.survey(5, 5, 3)["reason"] == "unknown_level" and gs.survey(5, 5, 0)["reason"] == "unknown_level", "unknown levels are refused")
+    check(gs.survey(7, 7, 3)["reason"] == "unknown_level" and gs.survey(7, 7, 0)["reason"] == "unknown_level", "unknown levels are refused")
     # Overlapping surveys: charged in full, but only new ground counts for the 'already' test.
     var go = GameState.new(fresh_data(), 1)
-    go.survey(10, 10, 1)
-    check(go.survey(11, 10, 1)["ok"], "a shifted survey that covers new tiles is allowed")
-    check(Survey.new_tiles(go, 10, 10, 1) == 0, "and the first area is now fully covered")
-    check(Survey.level_at(go, 10, 10) == 1 and Survey.level_at(go, 20, 20) == 0, "levels are tracked per tile")
+    go.survey(12, 12, 1)
+    check(go.survey(13, 12, 1)["ok"], "a shifted survey that covers new tiles is allowed")
+    check(Survey.new_tiles(go, 12, 12, 1) == 0, "and the first area is now fully covered")
+    check(Survey.level_at(go, 12, 12) == 1 and Survey.level_at(go, 22, 22) == 0, "levels are tracked per tile")
     go.money_cents = 100000000
-    go.survey(10, 10, 2)
-    check(Survey.level_at(go, 10, 10) == 2, "a deeper survey raises the level of its tiles")
-    go.survey(10, 10, 1)
+    go.survey(12, 12, 2)
+    check(Survey.level_at(go, 12, 12) == 2, "a deeper survey raises the level of its tiles")
+    go.survey(12, 12, 1)
     check(true, "")
 
 
@@ -227,14 +227,14 @@ func test_use_after_reveal() -> void:
     print("Using a revealed deposit")
     var gs = GameState.new(fresh_data(), 1)
     gs.money_cents = 100000000
-    gs.survey(25, 6, 1)  # copper_d1_a at (25, 6), richness 1.6
+    gs.survey(27, 8, 1)  # copper_d1_a at (27, 8), richness 1.6
     var d: Dictionary = gs.data["map"]["deposits"]["copper_d1_a"]
     var cost: int = gs.build_cost("copper_mine", "copper_d1_a")
     check(cost == int(gs.data["buildings"]["copper_mine"]["build_cost"]) + int(d["land_cost"]), "the land price is added as for any deposit")
     var before: int = gs.money_cents
-    var rb: Dictionary = gs.build("copper_mine", 25, 6)
+    var rb: Dictionary = gs.build("copper_mine", 27, 8)
     check(rb["ok"] and before - gs.money_cents == cost, "the mine is bought normally")
-    check(gs.build("iron_mine", 25, 6)["reason"] == "tile_occupied", "one building per tile")
+    check(gs.build("iron_mine", 27, 8)["reason"] == "tile_occupied", "one building per tile")
     var stock0: int = gs.stock("copper_ore")
     gs.advance_day()
     gs.advance_day()
@@ -242,7 +242,7 @@ func test_use_after_reveal() -> void:
     var per_day: float = float(gs.data["buildings"]["copper_mine"]["outputs"]["copper_ore"])
     check(made > 0 and made >= int(floor(per_day * 1.6)), "it digs richness times the normal output (%d in two days)" % made)
     check(int(gs.deposits["copper_d1_a"]["remaining"]) < int(d["amount"]), "and the deposit shrinks")
-    check(gs.build("coal_mine", 14, 3)["reason"] == "no_deposit", "an unsurveyed deposit still cannot be mined")
+    check(gs.build("coal_mine", 16, 5)["reason"] == "no_deposit", "an unsurveyed deposit still cannot be mined")
 
 
 func test_save_and_load() -> void:
@@ -250,9 +250,9 @@ func test_save_and_load() -> void:
     var gd: Dictionary = fresh_data()
     var gs = GameState.new(gd, 3)
     gs.money_cents = 100000000
-    gs.survey(14, 3, 1)
-    gs.survey(23, 14, 2)
-    gs.build("coal_mine", 14, 3)
+    gs.survey(16, 5, 1)
+    gs.survey(25, 16, 2)
+    gs.build("coal_mine", 16, 5)
     for _d in 5:
         gs.advance_day()
     var parsed: Variant = JSON.parse_string(JSON.stringify(gs.to_dict()))
@@ -260,8 +260,8 @@ func test_save_and_load() -> void:
     check(gs2.load_dict(parsed), "the save loads")
     check(gs2.survey_tiles == gs.survey_tiles and gs2.revealed == gs.revealed, "surveyed ground and revealed deposits survive")
     check(gs2.survey_stats == gs.survey_stats, "so do the statistics")
-    check(gs2.deposit_id_at(22, 13) == "coal_d2_a" and gs2.deposit_id_at(11, 20) == "", "hidden stays hidden and revealed stays revealed")
-    check(gs2.survey(14, 3, 1)["reason"] == "already_surveyed", "a loaded game remembers what was surveyed")
+    check(gs2.deposit_id_at(24, 15) == "coal_d2_a" and gs2.deposit_id_at(13, 22) == "", "hidden stays hidden and revealed stays revealed")
+    check(gs2.survey(16, 5, 1)["reason"] == "already_surveyed", "a loaded game remembers what was surveyed")
     # An old save (version 8) is refused.
     var old: Variant = JSON.parse_string(JSON.stringify(gs.to_dict()))
     old["version"] = 8
@@ -277,7 +277,7 @@ func test_save_and_load() -> void:
     var tricky: Variant = JSON.parse_string(JSON.stringify(gs.to_dict()))
     tricky["survey"]["revealed"] = []
     var g3 = GameState.new(gd, 3)
-    check(g3.load_dict(tricky) and g3.deposit_id_at(14, 3) == "coal_d1_a", "a mine always stands on a deposit you can see")
+    check(g3.load_dict(tricky) and g3.deposit_id_at(16, 5) == "coal_d1_a", "a mine always stands on a deposit you can see")
 
 
 func test_exploits() -> void:

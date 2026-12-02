@@ -138,19 +138,22 @@ static func _make(map: Dictionary) -> Dictionary:
     var river: PackedVector2Array = _river(w, h, obs)
     var roads: Array = []
     var gates: Array = entries(map["railheads"])
-    var west: Vector2 = Vector2(0.5, float(sv[1]) + 0.5)
-    var east: Vector2 = Vector2(float(w) - 0.5, float(sv[1]) + 0.5)
+    # Gates sit on the edge of the ground you can build on (map.margin tiles in); the roads come in from the map's edge through them.
+    var m: float = float(map.get("margin", 0))
+    var west: Vector2 = Vector2(m + 0.5, float(sv[1]) + 0.5)
+    var east: Vector2 = Vector2(float(w) - m - 0.5, float(sv[1]) + 0.5)
     for g in gates:
         var gp := Vector2(float(g["x"]) + 0.5, float(g["y"]) + 0.5)
-        if gp.x < 1.0:
+        if gp.x < m + 1.0:
             west = gp
-        elif gp.x > float(w) - 1.5:
+        elif gp.x > float(w) - m - 1.5:
             east = gp
-    roads.append(_road([west, Vector2(float(w) * 0.5, (west.y + east.y) * 0.5), east], obs, 11, river))
+    var mid_y: float = (west.y + east.y) * 0.5
+    roads.append(_road([Vector2(0.0, west.y), west, Vector2(float(w) * 0.5, mid_y), east, Vector2(float(w), east.y)], obs, 11, river))
     for g in gates:
         var gp2 := Vector2(float(g["x"]) + 0.5, float(g["y"]) + 0.5)
-        if gp2.y < 1.0:
-            roads.append(_road([gp2, Vector2(gp2.x, float(h) * 0.25), Vector2(gp2.x + 1.0, (west.y + east.y) * 0.5)], obs, 17, river))
+        if gp2.y < m + 1.0:
+            roads.append(_road([Vector2(gp2.x, 0.0), gp2, Vector2(gp2.x, float(h) * 0.25), Vector2(gp2.x + 1.0, mid_y)], obs, 17, river))
     # Per tile colours, a little varied, for the base picture.
     var colors := PackedColorArray()
     colors.resize(w * h)
@@ -221,7 +224,11 @@ static func _river(w: int, h: int, obs: Array) -> PackedVector2Array:
 
 
 ## A winding road through the given points: the best of several tries by clearance from deposits (ends excepted).
+## `via`: the points the road goes through; the first two and the last two (map edge, then gate) are kept exactly.
 static func _road(via: Array, obs: Array, salt: int, river: PackedVector2Array) -> PackedVector2Array:
+    var fixed: Array = [1]
+    if via.size() >= 5:
+        fixed.append(via.size() - 2)
     var best: PackedVector2Array = PackedVector2Array()
     var best_clear: float = -1.0
     var best_short: bool = false
@@ -229,7 +236,7 @@ static func _road(via: Array, obs: Array, salt: int, river: PackedVector2Array) 
         var pts: Array = []
         for i in via.size():
             var p: Vector2 = via[i]
-            if i > 0 and i < via.size() - 1:
+            if i > 0 and i < via.size() - 1 and not fixed.has(i):
                 p += Vector2((unit(t, i, SEED + salt) - 0.5) * 5.0, (unit(t, i, SEED + salt + 1) - 0.5) * 7.0)
             pts.append(p)
         # extra wiggle points between the given ones
@@ -237,9 +244,12 @@ static func _road(via: Array, obs: Array, salt: int, river: PackedVector2Array) 
         for i in pts.size() - 1:
             dense.append(pts[i])
             var mid: Vector2 = (pts[i] as Vector2).lerp(pts[i + 1], 0.5)
+            if i == 0 or i == pts.size() - 2:
+                dense.append(mid)  # straight in from the edge to the gate
+                continue
             dense.append(mid + Vector2((unit(t, i, SEED + salt + 2) - 0.5) * 3.0, (unit(t, i, SEED + salt + 3) - 0.5) * 3.0))
         dense.append(pts[pts.size() - 1])
-        var line: PackedVector2Array = smooth(dense, 6)
+        var line: PackedVector2Array = resample(smooth(dense, 6), 0.3)
         # Prefer roads that cross the river on a short bridge (head on, not along the water).
         var short: bool = true
         for br in _bridges(line, river):
@@ -250,6 +260,20 @@ static func _road(via: Array, obs: Array, salt: int, river: PackedVector2Array) 
             best = line
             best_short = short
     return best
+
+
+## The same line with points no further apart than `step` tiles, so no stretch of it can skip over the river.
+static func resample(line: PackedVector2Array, step: float) -> PackedVector2Array:
+    var out := PackedVector2Array()
+    for i in line.size() - 1:
+        var a: Vector2 = line[i]
+        var b: Vector2 = line[i + 1]
+        var n: int = maxi(1, int(ceil(a.distance_to(b) / step)))
+        for k in n:
+            out.append(a.lerp(b, float(k) / float(n)))
+    if line.size() > 0:
+        out.append(line[line.size() - 1])
+    return out
 
 
 ## How long a bridge is, in tiles.

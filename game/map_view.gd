@@ -371,6 +371,7 @@ func _draw() -> void:
     _ensure_land()
     draw_texture_rect(land_tex, map_rect, false)
     _draw_ground(vis)
+    _draw_margin(vis)
     _draw_soot(map_rect)
     # No grid in play, for a clearer map; a faint one only while placing a building or a survey, to aim by.
     if tool_id != "" or survey_level > 0:
@@ -551,6 +552,53 @@ func _draw_ground(vis: Rect2i) -> void:
                         draw_line(o, o + Vector2(-tl * 0.07, -tl * 0.16), col, 1.0)
                         draw_line(o, o + Vector2(0, -tl * 0.2), col, 1.0)
                         draw_line(o, o + Vector2(tl * 0.07, -tl * 0.15), col, 1.0)
+
+
+## The open country round the works: a dusty tint, a fence along the edge of the ground you can build on, and the line of each
+## gate carried on out to the edge of the map.
+func _draw_margin(vis: Rect2i) -> void:
+    var m: int = state.margin()
+    if m <= 0:
+        return
+    var tl: float = float(tile)
+    var mw: int = int(state.data["map"]["width"])
+    var mh: int = int(state.data["map"]["height"])
+    var dust := Color(0.55, 0.43, 0.25, 0.30)
+    for y in range(vis.position.y, vis.end.y):
+        for x in range(vis.position.x, vis.end.x):
+            if not state.in_play(x, y):
+                draw_rect(_tile_rect(x, y), dust)
+    var fence := Color(Style.INK, 0.55)
+    var tl_p: Vector2 = origin + Vector2(m, m) * tl
+    var br_p: Vector2 = origin + Vector2(mw - m, mh - m) * tl
+    var corners: Array = [tl_p, Vector2(br_p.x, tl_p.y), br_p, Vector2(tl_p.x, br_p.y), tl_p]
+    for i in 4:
+        var a: Vector2 = corners[i]
+        var b: Vector2 = corners[i + 1]
+        draw_dashed_line(a, b, fence, maxf(1.5, tl * 0.05), maxf(4.0, tl * 0.18))
+    # The line outside each gate, out to the map edge.
+    var rail := Color(Style.INK, 0.7)
+    for g in Rails.gates(state):
+        var gx: int = int(g["x"])
+        var gy: int = int(g["y"])
+        var c: Vector2 = origin + Vector2(float(gx) + 0.5, float(gy) + 0.5) * tl
+        var out_dir := Vector2.ZERO
+        if gx == m:
+            out_dir = Vector2(-1, 0)
+        elif gy == m:
+            out_dir = Vector2(0, -1)
+        elif gx == mw - 1 - m:
+            out_dir = Vector2(1, 0)
+        else:
+            out_dir = Vector2(0, 1)
+        var end: Vector2 = c + out_dir * tl * (float(m) + 0.5)
+        var side := Vector2(-out_dir.y, out_dir.x) * tl * 0.12
+        draw_line(c + side, end + side, rail, maxf(1.5, tl * 0.05))
+        draw_line(c - side, end - side, rail, maxf(1.5, tl * 0.05))
+        var n: int = int(float(m) * 2.0) + 1
+        for i in n:
+            var p: Vector2 = c + out_dir * tl * (0.25 + float(i) * (float(m) + 0.25) / float(n))
+            draw_line(p - side * 1.6, p + side * 1.6, rail, maxf(1.5, tl * 0.045))
 
 
 ## A timber bridge: shadow on the water, planked deck with rails, and stone footings on the banks.

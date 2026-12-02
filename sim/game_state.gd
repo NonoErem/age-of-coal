@@ -14,7 +14,7 @@ const Rules = preload("res://sim/rules.gd")
 const Crisis = preload("res://sim/crisis.gd")
 const People = preload("res://sim/people.gd")
 const Rails = preload("res://sim/rails.gd")
-const SAVE_VERSION := 12
+const SAVE_VERSION := 13
 const HISTORY_DAYS := 120
 
 signal day_advanced(day: int)
@@ -390,6 +390,18 @@ func shipping_bonus() -> int:
     return Rails.shipping_bonus(self)
 
 
+## The open country around the works: this many tiles all round the map, with no deposits, where nothing can be built
+## and where the creatures come in.
+func margin() -> int:
+    return int(data["map"].get("margin", 0))
+
+
+## Can this tile be built on (is it inside the margin)?
+func in_play(x: int, y: int) -> bool:
+    var m: int = margin()
+    return x >= m and y >= m and x < int(data["map"]["width"]) - m and y < int(data["map"]["height"]) - m
+
+
 ## Why a building cannot go here, or "" if it can. Costs are not checked.
 func check_placement(building_id: String, x: int, y: int) -> String:
     var defs: Dictionary = data["buildings"]
@@ -399,6 +411,8 @@ func check_placement(building_id: String, x: int, y: int) -> String:
     var map: Dictionary = data["map"]
     if x < 0 or y < 0 or x >= int(map["width"]) or y >= int(map["height"]):
         return "out_of_bounds"
+    if not in_play(x, y):
+        return "border"
     if tile_owner.has(tile_key(x, y)):
         return "tile_occupied"
     if not Rails.gate_at(self, x, y).is_empty():

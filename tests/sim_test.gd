@@ -52,8 +52,9 @@ func find_free_tile(gd: Dictionary, skip: int = 0) -> Vector2i:
     for id in gd["map"]["deposits"]:
         taken[pos(gd, id)] = true
     var n: int = 0
-    for y in int(gd["map"]["height"]):
-        for x in int(gd["map"]["width"]):
+    var m: int = int(gd["map"].get("margin", 0))
+    for y in range(m, int(gd["map"]["height"]) - m):
+        for x in range(m, int(gd["map"]["width"]) - m):
             if not taken.has(Vector2i(x, y)):
                 if n == skip:
                     return Vector2i(x, y)

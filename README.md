@@ -577,3 +577,10 @@ means for your works. The text is in `data/crisis.json` under `press`; without i
 
 Mines fill the store first each day, before standing orders and rules trade at dawn, so a rich coal mine used to leave no room to buy anything else.
 A mine now stops once its good takes half of the store (`mine_share` in balance.json), and still leaves the last tenth for factories (`storage_reserve`).
+
+## The open country
+
+The map is 44 x 28: the old 40 x 24 ground with 2 tiles of open country all round (`margin` in map.json). The open country has no
+deposits and nothing can be built on it ("border" in `check_placement`). Creatures come in at the very edge of the map and cross it. It is drawn
+with a dusty tint and a dashed fence along the edge of the ground you can build on. The gates stand on that fence, and their rails and the roads carry on out to the map's edge.
+Walls can no longer close against the map edge: creatures walk round through the open country.

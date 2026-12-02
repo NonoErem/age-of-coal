@@ -123,7 +123,8 @@ func _init() -> void:
     check(walls_hit == 0 and int(fac2["health"]) < Crisis.max_health(gap, fac2), "with a gap in the ring it walks round, through the gap, and leaves the walls alone")
 
     var diag = game(landing)
-    var fac3: Dictionary = diag.building_by_uid(int(diag.build("coke_oven", 5, 5)["uid"]))
+    diag.data["map"]["margin"] = 0   # this check needs the wall to run into the map corners (the open country would let it walk round)
+    var fac3: Dictionary = diag.building_by_uid(int(diag.build("coke_oven", 4, 4)["uid"]))
     # A diagonal line of wall from (0,11) to (11,0), corner to corner: the oven is on one side, the creature on the other.
     for i in 12:
         var wr: Dictionary = diag.build("wall", i, 11 - i)
@@ -157,12 +158,12 @@ func _init() -> void:
     led.inventory["munitions"] = 200
     var coal_dep: Dictionary = gd["map"]["deposits"]["coal_2"]
     led.build("coal_mine", int(coal_dep["x"]), int(coal_dep["y"]))
-    led.build("coke_oven", 12, 7)
-    led.build("blast_furnace", 13, 7, "goods")
-    led.build("searchlight", 14, 7)
-    led.build("mg_nest", 15, 9)
-    led.build("granary", 16, 7)
-    led.build("shelter", 15, 8)
+    led.build("coke_oven", 14, 9)
+    led.build("blast_furnace", 15, 9, "goods")
+    led.build("searchlight", 16, 9)
+    led.build("mg_nest", 17, 11)
+    led.build("granary", 18, 9)
+    led.build("shelter", 17, 10)
     led.add_rule("coal", "keep", 150)
     led.add_rule("food", "keep", 40)
     led._reset_flows()
@@ -171,7 +172,7 @@ func _init() -> void:
     var bad: String = ""
     for d in 120:
         if d == 50:
-            led.aliens = [crawler(18, 9), crawler(17, 11)]
+            led.aliens = [crawler(20, 11), crawler(19, 13)]
         if d == 56:
             led.aliens = []
         if d % 7 == 3:
@@ -207,11 +208,11 @@ func _init() -> void:
     var p = game(landing)
     p.inventory["food"] = 300
     p.inventory["munitions"] = 100
-    p.build("shelter", 10, 8)
-    p.build("field_battery", 11, 8)
-    p.build("granary", 9, 8)
-    var oven: Dictionary = p.building_by_uid(int(p.build("coke_oven", 12, 7)["uid"]))
-    var stopped: Dictionary = p.building_by_uid(int(p.build("coke_oven", 13, 7)["uid"]))
+    p.build("shelter", 12, 10)
+    p.build("field_battery", 13, 10)
+    p.build("granary", 11, 10)
+    var oven: Dictionary = p.building_by_uid(int(p.build("coke_oven", 14, 9)["uid"]))
+    var stopped: Dictionary = p.building_by_uid(int(p.build("coke_oven", 15, 9)["uid"]))
     p.set_building_stopped(int(stopped["uid"]), true)
     p.people = 15
     p.inventory["tools"] = 0

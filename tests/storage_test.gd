@@ -51,8 +51,9 @@ func coal_tile(gd: Dictionary) -> Vector2i:
 
 func free_tile(gd: Dictionary, skip: int = 0) -> Vector2i:
     var n: int = 0
-    for y in int(gd["map"]["height"]):
-        for x in int(gd["map"]["width"]):
+    var m: int = int(gd["map"].get("margin", 0))
+    for y in range(m, int(gd["map"]["height"]) - m):
+        for x in range(m, int(gd["map"]["width"]) - m):
             var on_deposit: bool = false
             for id in gd["map"]["deposits"]:
                 if int(gd["map"]["deposits"][id]["x"]) == x and int(gd["map"]["deposits"][id]["y"]) == y:

@@ -438,6 +438,7 @@ static func reason_text(reason: String) -> String:
         "out_of_bounds": return "outside the map."
         "not_available_yet": return "not available yet."
         "storage_full": return "there is no room in storage."
+        "border": return "that is open country at the edge of the map: nothing can be built there."
         "railhead_tile": return "that is a gate: the line has to start next to it."
         "missing_materials": return "you are short of goods."
         "storage_in_use": return "your stock would no longer fit without it."

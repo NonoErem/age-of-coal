@@ -40,8 +40,8 @@ func _init() -> void:
     DataLoader.relax(gd)
     var gs = GameState.new(gd, 77)
     gs.money_cents = 50000000
-    gs.build("coal_mine", 8, 9)
-    gs.build("coke_oven", 9, 7)
+    gs.build("coal_mine", 10, 11)
+    gs.build("coke_oven", 11, 9)
     gs.accept_contract(int(gs.board[0]["id"]))
     for _d in 25:
         gs.advance_day()
@@ -64,7 +64,7 @@ func _init() -> void:
     var gs2 = r["state"]
     check(gs2.day == gs.day and gs2.money_cents == gs.money_cents and gs2.buildings.size() == 2 and gs2.stock("coal") == gs.stock("coal"), "day, money, buildings and stock come back")
     check(gs2.active_contracts.size() == gs.active_contracts.size() and gs2.board.size() == gs.board.size(), "contracts come back")
-    check(not gs2.build("coal_mine", 8, 9)["ok"], "built tiles stay occupied")
+    check(not gs2.build("coal_mine", 10, 11)["ok"], "built tiles stay occupied")
     for _d in 30:
         gs.advance_day()
         gs2.advance_day()

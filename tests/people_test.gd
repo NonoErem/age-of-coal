@@ -299,7 +299,7 @@ func _init() -> void:
 
     print("Saving")
     var s: Dictionary = gh.to_dict()
-    check(int(s["version"]) == 12 and s.has("people"), "saves are version 12 with people")
+    check(int(s["version"]) == 13 and s.has("people"), "saves are version 13 with people")
     var gx = GameState.new(data(), 1)
     check(gx.load_dict(s), "it loads")
     check(gx.people == gh.people and gx.stock("food") == gh.stock("food") and Production.current_upkeep(gx) == Production.current_upkeep(gh), "same people, food and upkeep after loading")
