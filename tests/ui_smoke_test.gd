@@ -298,6 +298,12 @@ func _initialize() -> void:
     check(not scene.settings.smoke and not scene.chimneys.enabled, "switching smoke off in the menu stops it at once")
     scene.change_smoke(true)
     check(scene.chimneys.enabled, "and back on")
+    check(scene.fires != null and scene.fires.get_index() > scene.night.get_index(), "fires are lights: they sit above the night layer")
+    check(scene.menu.sweep_check.button_pressed == scene.settings.sweep and scene.night_lights.sweep, "the searchlights sweep, and the menu has its switch")
+    scene.menu.sweep_check.button_pressed = false
+    check(not scene.settings.sweep and not scene.night_lights.sweep, "switching the sweep off in the menu stops it at once")
+    scene.change_sweep(true)
+    check(scene.night_lights.sweep, "and back on")
     var amb_was: float = scene.settings.volumes["ambience"]
     scene.menu.volume_sliders["ambience"].value = 0.25
     check(is_equal_approx(scene.settings.volumes["ambience"], 0.25) and absf(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Ambience")) - linear_to_db(0.25)) < 0.01, "moving a slider changes that sound at once")

@@ -142,11 +142,31 @@ static func night(state, day: int = -1) -> float:
     return dusk + (float(n["max"]) - dusk) * t
 
 
+## The colour the world is multiplied by: how far it is from white is `night()`, and which colour it leans to follows how far the night has got
+## ("gradient" in crisis.json: stops {"at": 0..1 of the way to full night, "color"}). Early on it is a warm dusk orange, then plum,
+## and the blue of full night. Without a gradient it is `color` all the way.
 static func night_tint(state, day: int = -1) -> Color:
     var n: Dictionary = cfg(state).get("night", {})
     if n.is_empty():
         return Color.WHITE
-    return Color.WHITE.lerp(Color.html(str(n["color"])), night(state, day))
+    var dark: float = night(state, day)
+    return Color.WHITE.lerp(night_hue(n, clampf(dark / maxf(0.0001, float(n.get("max", 1.0))), 0.0, 1.0)), dark)
+
+
+## The hue of the night when it is `p` (0..1) of the way to its darkest.
+static func night_hue(n: Dictionary, p: float) -> Color:
+    var stops: Array = n.get("gradient", [])
+    if stops.is_empty():
+        return Color.html(str(n["color"]))
+    if p <= float(stops[0]["at"]):
+        return Color.html(str(stops[0]["color"]))
+    for i in range(1, stops.size()):
+        var a: Dictionary = stops[i - 1]
+        var b: Dictionary = stops[i]
+        if p <= float(b["at"]):
+            var t: float = (p - float(a["at"])) / maxf(0.0001, float(b["at"]) - float(a["at"]))
+            return Color.html(str(a["color"])).lerp(Color.html(str(b["color"])), t)
+    return Color.html(str(stops[stops.size() - 1]["color"]))
 
 
 # ---------- economy ----------
@@ -544,6 +564,8 @@ static func _destroy(state, b: Dictionary, by: String) -> void:
     var def: Dictionary = state.data["buildings"][b["type"]]
     state.buildings.erase(b)
     state.tile_owner.erase(state.tile_key(int(b["x"]), int(b["y"])))
+    if not ["wall", "track"].has(str(def["kind"])):
+        leave_ruin(state, int(b["x"]), int(b["y"]), str(b["type"]))
     state.crisis_stats["destroyed"] = int(state.crisis_stats["destroyed"]) + 1
     var lost: Dictionary = {}
     if str(def["kind"]) == "granary":
@@ -851,7 +873,30 @@ static func _lights_burn(state) -> void:
 
 # ---------- saving ----------
 
+## A destroyed building leaves a scorched patch, and burns for `ruins.burn_days` days. Walls and track leave nothing.
+## Building on the spot clears it. Only the newest `ruins.keep` are remembered. Purely for the look, but saved with the game.
+static func leave_ruin(state, x: int, y: int, type: String) -> void:
+    clear_ruin(state, x, y)
+    state.ruins.append({"x": x, "y": y, "day": state.day, "type": type})
+    var keep: int = int(cfg(state).get("ruins", {}).get("keep", 150))
+    while state.ruins.size() > keep:
+        state.ruins.pop_front()
+
+
+static func clear_ruin(state, x: int, y: int) -> void:
+    for i in range(state.ruins.size() - 1, -1, -1):
+        if int(state.ruins[i]["x"]) == x and int(state.ruins[i]["y"]) == y:
+            state.ruins.remove_at(i)
+
+
+## Is it still on fire? (0 = just burnt down, 1 = burnt out, for fading the flames.)
+static func ruin_age(state, r: Dictionary) -> float:
+    var days: float = float(cfg(state).get("ruins", {}).get("burn_days", 14))
+    return clampf(float(state.day - int(r["day"])) / maxf(1.0, days), 0.0, 1.0)
+
+
 static func reset(state) -> void:
+    state.ruins = []
     state.aliens = []
     state.alien_next_id = 1
     state.alien_news = []
@@ -860,7 +905,7 @@ static func reset(state) -> void:
 
 
 static func to_dict(state) -> Dictionary:
-    return {"aliens": state.aliens.duplicate(true), "next_id": state.alien_next_id, "rng_state": str(state.alien_rng.state), "stats": state.crisis_stats.duplicate()}
+    return {"aliens": state.aliens.duplicate(true), "next_id": state.alien_next_id, "rng_state": str(state.alien_rng.state), "stats": state.crisis_stats.duplicate(), "ruins": state.ruins.duplicate(true)}
 
 
 static func load_dict(state, d: Dictionary) -> bool:
@@ -882,6 +927,8 @@ static func load_dict(state, d: Dictionary) -> bool:
         if enabled(state) and alien_def(state, a["type"]).is_empty():
             return false
         state.aliens.append(a)
+    for src in d.get("ruins", []):
+        state.ruins.append({"x": int(src["x"]), "y": int(src["y"]), "day": int(src["day"]), "type": str(src.get("type", ""))})
     return true
 
 

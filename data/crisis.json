@@ -12,11 +12,19 @@
     {"id": "collapse", "name": "Collapse", "start": 800, "color": "#5a2a2a", "text": "The world market is nearly gone. Hold on to what you can make yourself."}
   ],
 
+  "ruins": {"burn_days": 14, "keep": 150},
+
   "night": {
-    "dusk_at_landing": 0.12,
+    "dusk_at_landing": 0.22,
     "max": 0.5,
     "years_to_full": 1.5,
-    "color": "#27305a"
+    "color": "#27305a",
+    "gradient": [
+      {"at": 0.0,  "color": "#e2792a"},
+      {"at": 0.42, "color": "#d06a2a"},
+      {"at": 0.72, "color": "#6a4478"},
+      {"at": 1.0,  "color": "#27305a"}
+    ]
   },
 
   "economy": {

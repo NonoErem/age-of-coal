@@ -35,6 +35,7 @@ const NightOverlay = preload("res://ui/night_overlay.gd")
 const NightLights = preload("res://ui/night_lights.gd")
 const Audio = preload("res://game/audio.gd")
 const Chimneys = preload("res://ui/chimneys.gd")
+const Fires = preload("res://ui/fires.gd")
 
 const SPEEDS := [1, 2, 4]
 
@@ -61,6 +62,7 @@ var night
 var night_lights
 var audio
 var chimneys
+var fires
 var map_view
 var inspector
 var build_bar
@@ -223,7 +225,11 @@ func _build_ui() -> void:
     add_child(night)
     night_lights = NightLights.new()
     night_lights.setup(state, map_view)
+    night_lights.sweep = settings.sweep
     add_child(night_lights)
+    fires = Fires.new()
+    fires.setup(state, map_view)
+    add_child(fires)
     audio = Audio.new()
     add_child(audio)
     audio.setup(state, map_view, settings)
@@ -239,6 +245,7 @@ func _build_ui() -> void:
     menu.night_changed.connect(change_night)
     menu.volume_changed.connect(change_volume)
     menu.smoke_changed.connect(change_smoke)
+    menu.sweep_changed.connect(change_sweep)
     menu.mute_unfocused_changed.connect(change_mute_unfocused)
     menu.quit_requested.connect(func() -> void: get_tree().quit())
     add_child(menu)
@@ -291,6 +298,13 @@ func change_volume(bus: String, value: float) -> void:
     settings.save_to()
 
 
+func change_sweep(on: bool) -> void:
+    settings.sweep = on
+    night_lights.sweep = on
+    night_lights.queue_redraw()
+    settings.save_to()
+
+
 func change_smoke(on: bool) -> void:
     settings.smoke = on
     chimneys.enabled = on
@@ -319,7 +333,7 @@ func change_display(window_key: String, ui_scale: float) -> void:
 
 func open_menu() -> void:
     menu.set_display(settings.window, settings.ui_scale, settings.night)
-    menu.set_sound(settings.volumes, settings.mute_unfocused, settings.smoke)
+    menu.set_sound(settings.volumes, settings.mute_unfocused, settings.smoke, settings.sweep)
     menu.save_dir = save_dir
     menu.open(state.day > 1 or not state.buildings.is_empty())
 

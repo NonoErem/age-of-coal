@@ -5,6 +5,7 @@ extends Control
 ## redraws about 20 times a second, so a large base costs little. Off in the menu (Display settings: smoke).
 
 const Chimneys = preload("res://ui/chimneys.gd")
+const Crisis = preload("res://sim/crisis.gd")
 
 const MAX_EMITTERS := 36
 const PUFFS := 5
@@ -50,6 +51,16 @@ static func chimneys(game_state, view: Rect2i, limit: int = MAX_EMITTERS) -> Arr
             continue
         var sm: Array = def["smoke"]
         out.append({"x": x, "y": y, "fx": float(sm[0]), "fy": float(sm[1]), "power": 1.3 if str(def.get("sound", "")) == "furnace" else 1.0, "seed": int(b["uid"]), "d": Vector2(float(x), float(y)).distance_to(centre)})
+    # Burning ruins smoke too: thick and dark, thinning as the fire dies down.
+    for r in game_state.ruins:
+        var age: float = Crisis.ruin_age(game_state, r)
+        if age >= 1.0:
+            continue
+        var rx: int = int(r["x"])
+        var ry: int = int(r["y"])
+        if view.size.x > 0 and view.size.y > 0 and not view.grow(1).has_point(Vector2i(rx, ry)):
+            continue
+        out.append({"x": rx, "y": ry, "fx": 0.5, "fy": 0.4, "power": 1.6 - 0.6 * age, "seed": rx * 31 + ry * 17, "fire": 1.0 - age, "d": Vector2(float(rx), float(ry)).distance_to(centre)})
     out.sort_custom(func(a, b): return a["d"] < b["d"])
     if out.size() > limit:
         out.resize(limit)
@@ -98,4 +109,8 @@ func _draw() -> void:
             if not view.has_point(at):
                 continue
             var shade: float = 0.26 + 0.3 * life
-            draw_circle(to_me * at, float(p["radius"]) * tile * float(e["power"]) * 0.9, Color(shade, shade * 0.97, shade * 0.93, float(p["alpha"])))
+            var alpha: float = float(p["alpha"])
+            if e.has("fire"):
+                shade = 0.07 + 0.12 * life   # black smoke from a fire
+                alpha *= 0.55 + 0.45 * float(e["fire"])
+            draw_circle(to_me * at, float(p["radius"]) * tile * float(e["power"]) * 0.9, Color(shade, shade * 0.97, shade * 0.93, alpha))

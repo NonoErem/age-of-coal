@@ -10,6 +10,8 @@ const Chimneys = preload("res://ui/chimneys.gd")
 const Settings = preload("res://game/settings.gd")
 const Style = preload("res://ui/style.gd")
 const NightLights = preload("res://ui/night_lights.gd")
+const Fires = preload("res://ui/fires.gd")
+const Crisis = preload("res://sim/crisis.gd")
 const MapView = preload("res://game/map_view.gd")
 
 var checks: int = 0
@@ -250,6 +252,54 @@ func _init() -> void:
     var src: String = FileAccess.get_file_as_string("res://ui/night_lights.gd")
     check(src.find("beams.append") < src.find("if not view.encloses(r)"), "a lit searchlight adds its beam before the on-screen test, so zooming in does not lose it")
 
+    # Fires in the ruins.
+    var fg = game()
+    fg.day = 500
+    Crisis.leave_ruin(fg, 6, 6, "coke_oven")
+    fg.day = 505
+    Crisis.leave_ruin(fg, 9, 9, "warehouse")
+    fg.day = 510
+    var burn: Array = Fires.burning(fg, Rect2i())
+    check(burn.size() == 2 and float(burn[0]["fade"]) > 0.0 and float(burn[0]["fade"]) < 1.0, "two ruins burn, each with some fire left")
+    check(float(burn.filter(func(f): return int(f["x"]) == 9)[0]["fade"]) > float(burn.filter(func(f): return int(f["x"]) == 6)[0]["fade"]), "the newer fire is the stronger")
+    check(Fires.burning(fg, Rect2i(8, 8, 4, 4)).size() == 1, "only the fires on screen are drawn")
+    fg.day = 500 + int(fg.data["crisis"]["ruins"]["burn_days"]) + 1
+    check(Fires.burning(fg, Rect2i()).size() == 1 and fg.ruins.size() == 2, "the old fire burns out, but its scorched patch stays")
+    fg.day = 505
+    for i in 60:
+        Crisis.leave_ruin(fg, 10 + i % 20, 12 + i / 20, "workshop")
+    check(Fires.burning(fg, Rect2i()).size() <= Fires.MAX_FIRES, "never more than %d fires are drawn at once" % Fires.MAX_FIRES)
+    var tall_ok: bool = true
+    for k in Fires.TONGUES:
+        for tt in range(0, 20):
+            var strong: Dictionary = Fires.tongue(3, k, float(tt) * 0.13, 1.0)
+            var weak_t: Dictionary = Fires.tongue(3, k, float(tt) * 0.13, 0.0)
+            tall_ok = tall_ok and float(strong["h"]) > 0.0 and float(strong["h"]) < 0.6 and float(weak_t["h"]) < float(strong["h"]) * 1.0001 + 0.0 and absf(float(strong["dx"])) < 0.5
+    check(tall_ok, "flames stay inside their tile and are lower as the fire dies")
+    var smoking: Array = Chimneys.chimneys(fg, Rect2i())
+    var fire_smoke: Array = smoking.filter(func(e): return e.has("fire"))
+    check(fire_smoke.size() > 0 and fire_smoke.all(func(e): return float(e["fire"]) > 0.0 and float(e["fire"]) <= 1.0), "burning ruins smoke too, black and thinner as they die")
+    fg.day = 5000
+    check(Chimneys.chimneys(fg, Rect2i()).filter(func(e): return e.has("fire")).is_empty(), "and stop when the fire is out")
+
+    # Creatures and searchlights at night.
+    var a0: float = NightLights.sweep_angle(0.0, 5, 5)
+    var a1: float = NightLights.sweep_angle(1.0, 5, 5)
+    check(absf(a1 - a0) > 0.1 and absf(a1 - a0) < 1.0, "a beam turns slowly (about %.0f degrees a second)" % rad_to_deg(NightLights.SWEEP_SPEED))
+    check(not is_equal_approx(NightLights.sweep_angle(3.0, 5, 5), NightLights.sweep_angle(3.0, 6, 9)), "two towers do not turn in step")
+    var fan: PackedVector2Array = NightLights.sweep_fan(Vector2(100, 100), 0.7, 4.5 * 48.0)
+    var in_square: bool = true
+    for pt in fan:
+        in_square = in_square and absf(pt.x - 100.0) <= 4.5 * 48.0 + 0.01 and absf(pt.y - 100.0) <= 4.5 * 48.0 + 0.01
+    var diagonal: bool = true
+    for ai in 24:
+        for pt in NightLights.sweep_fan(Vector2.ZERO, float(ai) * TAU / 24.0, 100.0):
+            diagonal = diagonal and absf(pt.x) <= 100.01 and absf(pt.y) <= 100.01
+    check(in_square and diagonal and fan.size() == 10, "the beam is a fan from the tower that never leaves the square the light covers")
+    var nsrc: String = FileAccess.get_file_as_string("res://ui/night_lights.gd")
+    check("_draw_creatures(lit" in nsrc and "covered_tiles" in nsrc and "draw_texture_rect(tex" in nsrc, "a creature on ground a searchlight covers is drawn again, brighter")
+    check(NightLights.CREATURE_GLOW > 0.0 and NightLights.CREATURE_GLOW <= NightLights.HALO, "the glow under a creature is faint (no stronger than a lit building's halo)")
+
     # Settings and style.
     var path: String = "user://test_look_settings.json"
     var st = Settings.new()
@@ -257,6 +307,10 @@ func _init() -> void:
     st.smoke = false
     st.save_to(path)
     check(not Settings.load_from(path).smoke, "turning it off is saved")
+    check(Settings.new().sweep and Settings.load_from(path).sweep, "the searchlight sweep is on by default")
+    st.sweep = false
+    st.save_to(path)
+    check(not Settings.load_from(path).sweep, "and switching it off is saved")
     DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
     var brass_ok: bool = Style.BRASS.get_luminance() > Style.IRON.get_luminance() * 2.0 and Style.BRASS_LIGHT.get_luminance() > Style.IRON_LIGHT.get_luminance() * 3.0
     check(brass_ok, "brass labels stand out from the iron frame")

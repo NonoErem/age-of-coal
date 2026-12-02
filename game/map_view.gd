@@ -400,6 +400,7 @@ func _draw() -> void:
         var d: Dictionary = state.data["map"]["deposits"][id]
         if screen.has_point(_tile_rect(int(d["x"]), int(d["y"])).get_center()):
             _draw_deposit(id, d)
+    _draw_ruins(vis)
     _draw_cover()
     _draw_gates(vis, font)
     var joined: Dictionary = Rails.connected_map(state)
@@ -552,6 +553,30 @@ func _draw_ground(vis: Rect2i) -> void:
                         draw_line(o, o + Vector2(-tl * 0.07, -tl * 0.16), col, 1.0)
                         draw_line(o, o + Vector2(0, -tl * 0.2), col, 1.0)
                         draw_line(o, o + Vector2(tl * 0.07, -tl * 0.15), col, 1.0)
+
+
+## What a destroyed building leaves: a scorched patch of ground with charred timbers and a little rubble. It stays until something is built there.
+func _draw_ruins(vis: Rect2i) -> void:
+    if state.ruins.is_empty():
+        return
+    var blob: Texture2D = blob_texture()
+    for r in state.ruins:
+        var x: int = int(r["x"])
+        var y: int = int(r["y"])
+        if not vis.grow(1).has_point(Vector2i(x, y)):
+            continue
+        var rect: Rect2 = _tile_rect(x, y)
+        var c: Vector2 = rect.get_center() + Vector2(0.0, tile * 0.1)
+        draw_texture_rect(blob, Rect2(c - Vector2(tile * 0.66, tile * 0.46), Vector2(tile * 1.32, tile * 0.92)), false, Color(0.05, 0.04, 0.03, 0.66))
+        var charred := Color(0.09, 0.07, 0.06, 0.95)
+        for i in 5:
+            var a: float = Terrain.unit(x, y, 40 + i) * PI
+            var off := Vector2(Terrain.unit(x, y, 50 + i) - 0.5, Terrain.unit(x, y, 60 + i) - 0.5) * tile * 0.5
+            var half: Vector2 = Vector2(cos(a), sin(a) * 0.5) * tile * (0.12 + 0.12 * Terrain.unit(x, y, 70 + i))
+            draw_line(c + off - half, c + off + half, charred, maxf(1.5, tile * 0.05))
+        for i in 6:
+            var p: Vector2 = c + Vector2(Terrain.unit(x, y, 80 + i) - 0.5, (Terrain.unit(x, y, 90 + i) - 0.5) * 0.6) * tile * 0.8
+            draw_rect(Rect2(p, Vector2.ONE * maxf(1.5, tile * 0.04)), Color(0.28, 0.25, 0.21, 0.9))
 
 
 ## The open country round the works: a dusty tint, a fence along the edge of the ground you can build on, and the line of each

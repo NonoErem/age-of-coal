@@ -225,7 +225,7 @@ func run(scene: Control, name: String) -> void:
             scene.market_panel.select_resource("coal")
             scene.select_tile(2, 12)
             scene.refresh_all()
-        "refuge", "night_lights", "night_zoom":
+        "refuge", "night_lights", "night_zoom", "night_crisis", "dusk_early", "dusk_mid":
             _stock_up(s)
             s.data["events"]["chance_per_day"] = 0.0
             s.money_cents = 90000000
@@ -237,7 +237,7 @@ func run(scene: Control, name: String) -> void:
                             if not placed and s.check_placement(spot[0], spot[1] + dx, spot[2] + dy) == "":
                                 s.build(spot[0], spot[1] + dx, spot[2] + dy)
                                 placed = true
-            var days: int = 420 if name == "refuge" else 600
+            var days: int = 420 if name == "refuge" else (int(s.data["crisis"]["landing_day"]) - 120 if name == "dusk_early" else (int(s.data["crisis"]["landing_day"]) + 150 if name == "dusk_mid" else (900 if name == "night_crisis" else 600)))
             for d in days:
                 s.inventory["munitions"] = maxi(s.stock("munitions"), 40)
                 s.inventory["coal"] = maxi(s.stock("coal"), 60)
@@ -252,6 +252,33 @@ func run(scene: Control, name: String) -> void:
             scene.select_tile(11, 9)
             scene.refresh_all()
             scene.night.color = Crisis.night_tint(s)
+            if name == "night_crisis":
+                var sl: Dictionary = {}
+                for b in s.buildings:
+                    if str(b["type"]) == "searchlight":
+                        sl = b
+                var spots: Array = []
+                for dy in range(-3, 6):
+                    for dx in range(-6, 8):
+                        if s.check_placement("warehouse", int(sl["x"]) + dx, int(sl["y"]) + dy) == "":
+                            spots.append(Vector2i(int(sl["x"]) + dx, int(sl["y"]) + dy))
+                var inside: Vector2i = spots[0]
+                var outside: Vector2i = spots[0]
+                for p in spots:
+                    if maxi(absi(p.x - int(sl["x"])), absi(p.y - int(sl["y"]))) <= 3 and (inside == spots[0] or p.x > inside.x):
+                        inside = p
+                    if maxi(absi(p.x - int(sl["x"])), absi(p.y - int(sl["y"]))) >= 6 and (outside == spots[0] or p.x > outside.x):
+                        outside = p
+                s.aliens = [{"id": 1, "type": "strider", "x": inside.x, "y": inside.y, "hp": 120, "max_hp": 120, "attack": 14, "speed": 1, "age": 0, "wander_x": inside.x, "wander_y": inside.y},
+                    {"id": 2, "type": "strider", "x": outside.x, "y": outside.y, "hp": 120, "max_hp": 120, "attack": 14, "speed": 1, "age": 0, "wander_x": outside.x, "wander_y": outside.y}]
+                var burnt: int = 0
+                for p in spots:
+                    if burnt < 2 and absi(p.x - int(sl["x"])) >= 4 and absi(p.y - int(sl["y"])) <= 2 and not s.aliens.any(func(al): return int(al["x"]) == p.x and int(al["y"]) == p.y):
+                        Crisis.leave_ruin(s, p.x, p.y, "coke_oven")
+                        burnt += 1
+                scene.map_view.zoom_by(1.7, scene.map_view.size * 0.5)
+                scene.map_view.center_on(float(sl["x"]) + 3.0, float(sl["y"]) + 1.0)
+                scene.refresh_all()
             if name == "night_zoom":
                 # Zoomed in with the searchlights off screen to the left: their beams still reach in.
                 scene.map_view.zoom_by(3.6, scene.map_view.size * 0.5)

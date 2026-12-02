@@ -499,7 +499,7 @@ There is no end. Everything grows with "crisis years" since the landing, until t
   (days to the landing, then creatures on the map and the shipping limit). Before the announcement the future is a blank "?".
   The announcement and the first landing come as telegrams that pause the game.
 - **Night falls.** From the announcement the whole game screen slowly darkens to a dusky blue, as if night were falling on the world:
-  a little by the landing (12%), full night (50%) after 1.5 crisis years, then it stays there. The menu and the telegrams stay bright.
+  a little by the landing (22%), full night (50%) after 1.5 crisis years, then it stays there. The menu and the telegrams stay bright.
   It is one multiply layer (ui/night_overlay.gd) that never takes the mouse; tune or switch it off in crisis.json "night"
   (`max` is capped at 0.8 by the data check, beyond that text is unreadable; remove the section for no night).
 - **The crash.** Each price is multiplied by `1 - (5% + 35% a year) x crash_weight` (limits 0.4 to 2.5). Civilian goods fall hardest
@@ -592,3 +592,14 @@ The daily shipping limit used to apply to each good on its own (60 units of coal
 It is now a single total: every unit bought or sold, of any good, uses the same allowance (`Market.trade_used`, `trade_room`). The numbers were multiplied
 by 3 to keep a typical trader about where they were: base 180, gates +270 / +360 / +600, extra warehouse +75, 900 at the landing, minimum 15.
 Price impact is still worked out good by good (`volume_today`). Dear goods now ship better than cheap ones for the same allowance.
+
+## The crisis at night
+
+- **Dusk colour.** The night's tint no longer stays one blue: it follows how far the night has got (`night.gradient` in crisis.json). A warm orange dusk
+  over the warning and the landing (22% dark at the landing, was 12%), then plum, then the blue of full night. Remove `gradient` for the one `color`.
+- **Ruins and fires.** A destroyed building (not walls or track) leaves a scorched patch that stays until something is built on the spot (the newest 150 are kept,
+  saved with the game; older saves load without them). For `ruins.burn_days` (14) days it also burns: flames, sparks, a glow and black smoke, all dying down (`ui/fires.gd`, `ui/chimneys.gd`).
+- **Creatures.** Each has a faint cold green glow on the ground under it. One standing on ground a searchlight covers is drawn again, brighter, and ringed in pale light.
+- **Searchlight sweep.** A pale beam turns slowly (about 14 seconds a round, each tower out of step) inside the square each lit searchlight covers; the lit ground itself is unchanged.
+  Menu: "Searchlights sweep (animated)", on by default.
+- `tools/shot_scenarios.gd`: `night_crisis`, `dusk_early`, `dusk_mid`.

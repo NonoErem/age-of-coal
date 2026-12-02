@@ -400,6 +400,12 @@ static func _validate_crisis(data: Dictionary) -> Array:
         var nt: Dictionary = c["night"]
         if float(nt.get("max", 0.0)) < 0.0 or float(nt.get("max", 0.0)) > 0.8 or float(nt.get("dusk_at_landing", 0.0)) > float(nt.get("max", 0.0)) or float(nt.get("years_to_full", 0.0)) <= 0.0:
             errors.append("crisis: night needs 0 <= dusk_at_landing <= max <= 0.8 (beyond that the screen is unreadable) and years_to_full above 0")
+        var last_at: float = -1.0
+        for st in nt.get("gradient", []):
+            if not st is Dictionary or not st.has("at") or not st.has("color") or float(st["at"]) < 0.0 or float(st["at"]) > 1.0 or float(st["at"]) <= last_at:
+                errors.append("crisis: night gradient stops need an \"at\" from 0 to 1, rising, and a \"color\"")
+                break
+            last_at = float(st["at"])
     var types: Array = c["aliens"].get("types", [])
     if types.is_empty():
         errors.append("crisis: no alien types")

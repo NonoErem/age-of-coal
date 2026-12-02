@@ -159,9 +159,28 @@ func _init() -> void:
     gb.advance_day()
     check(gb.buildings.is_empty() and not gb.tile_owner.has(gb.tile_key(20, 12)), "at zero health the building is destroyed and the tile freed")
     check(gb.alien_news.any(func(n: Dictionary) -> bool: return n["kind"] == "destroyed") and int(gb.crisis_stats["destroyed"]) == 1, "and you are told")
+    check(gb.ruins.size() == 1 and int(gb.ruins[0]["x"]) == 20 and int(gb.ruins[0]["y"]) == 12 and Crisis.ruin_age(gb, gb.ruins[0]) < 0.2, "it leaves a burning ruin on the spot")
+    var ruin_save: Dictionary = JSON.parse_string(JSON.stringify(gb.to_dict()))
+    var grn = GameState.new(data(), 1)
+    check(grn.load_dict(ruin_save) and grn.ruins.size() == 1 and int(grn.ruins[0]["day"]) == int(gb.ruins[0]["day"]), "ruins are saved with the game")
+    var ruin_old: Dictionary = ruin_save.duplicate(true)
+    ruin_old["crisis"].erase("ruins")
+    var gr2 = GameState.new(data(), 1)
+    check(gr2.load_dict(ruin_old) and gr2.ruins.is_empty(), "and a save from before ruins still loads")
     for d in 20:
         gb.advance_day()
     check(gb.aliens.is_empty(), "with nothing left to attack, creatures wander off")
+    check(gb.ruins.size() == 1 and Crisis.ruin_age(gb, gb.ruins[0]) >= 1.0, "the ruin burns out after %d days but the scorched patch stays" % int(gd["crisis"]["ruins"]["burn_days"]))
+    gb.money_cents = 100000000
+    gb.inventory["steel"] = 100
+    gb.inventory["tools"] = 100
+    check(gb.build("warehouse", 20, 12)["ok"] and gb.ruins.is_empty(), "building on the spot clears the ruin")
+    Crisis.leave_ruin(gb, 3, 3, "coke_oven")
+    Crisis.leave_ruin(gb, 3, 3, "coke_oven")
+    check(gb.ruins.size() == 1, "a spot has one ruin, not a pile")
+    for i in 200:
+        Crisis.leave_ruin(gb, 5 + i % 30, 5 + i / 30, "coke_oven")
+    check(gb.ruins.size() <= int(gd["crisis"]["ruins"]["keep"]), "only the newest %d ruins are remembered" % int(gd["crisis"]["ruins"]["keep"]))
 
     print("A mine on a deposit")
     var gm = GameState.new(data(), 3)
@@ -302,6 +321,25 @@ func _init() -> void:
         prev = Crisis.night(gn, dd2)
     check(rising, "darker every month")
     check(is_equal_approx(Crisis.night(gn, landing + 5000), float(nc["max"])) and float(nc["max"]) <= 0.8, "and capped, so the screen stays readable")
+    var early: Color = Crisis.night_tint(gn, landing)
+    var late: Color = Crisis.night_tint(gn, landing + 5000)
+    check(early.r > early.b and late.b > late.r, "the dusk leans warm (orange), and the full night leans blue")
+    var warm_steps: bool = true
+    var last_b: float = -1.0
+    for dd3 in range(announce, landing + 700, 20):
+        var tt: Color = Crisis.night_tint(gn, dd3)
+        warm_steps = warm_steps and tt.b >= 0.0 and tt.r <= 1.0
+        if dd3 <= landing and last_b >= 0.0 and tt.r < tt.b:
+            warm_steps = false
+        last_b = tt.b
+    check(warm_steps, "and it is never blue before the landing")
+    var plain: Dictionary = data()
+    plain["crisis"]["night"].erase("gradient")
+    var gp = GameState.new(plain, 7)
+    check(Crisis.night_tint(gp, landing + 5000).is_equal_approx(Color.WHITE.lerp(Color.html(str(plain["crisis"]["night"]["color"])), float(nc["max"]))), "without a gradient the tint is the one colour, as before")
+    var bad4: Dictionary = data()
+    bad4["crisis"]["night"]["gradient"] = [{"at": 0.5, "color": "#ffffff"}, {"at": 0.2, "color": "#000000"}]
+    check(not DataLoader.validate(bad4).is_empty(), "a gradient whose stops do not rise is refused")
     var bad3: Dictionary = data()
     bad3["crisis"]["night"]["max"] = 0.95
     check(not DataLoader.validate(bad3).is_empty(), "a night too dark to read is refused")

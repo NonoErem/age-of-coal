@@ -71,6 +71,7 @@ var alien_next_id: int = 1
 var alien_rng := RandomNumberGenerator.new()  # separate stream: the invasion never disturbs prices or offers
 var alien_news: Array = []         # what the crisis and the creatures did today (not saved)
 var crisis_stats: Dictionary = {}
+var ruins: Array = []              # where buildings were destroyed: [{"x", "y", "day", "type"}], a scorched patch and, for a while, fire (see crisis.gd)
 var people: int = 0                # your people: refugees housed in shelters (see people.gd)
 var tool_carry: float = 0.0        # fraction of a tool worn out, carried to the next day
 var ration_carry: float = 0.0      # fraction of a ration owed, carried to the next day
@@ -467,6 +468,7 @@ func build(building_id: String, x: int, y: int, pay: String = "money") -> Dictio
     next_uid += 1
     buildings.append(b)
     tile_owner[tile_key(x, y)] = int(b["uid"])
+    Crisis.clear_ruin(self, x, y)   # building on the ruins clears them
     People.staff(self)
     Crisis.apply_market(self)   # a new stretch of track can open a line and raise the shipping limit
     return {"ok": true, "cost": cost, "uid": int(b["uid"]), "materials": used, "pay": pay}
