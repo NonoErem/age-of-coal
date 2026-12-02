@@ -5,6 +5,7 @@ extends Control
 
 const Crisis = preload("res://sim/crisis.gd")
 const ArtLibrary = preload("res://game/art_library.gd")
+const MapClip = preload("res://ui/map_clip.gd")
 
 const LIT := ["running", "firing", "ready", "lit", "housing", "built"]
 
@@ -14,9 +15,6 @@ const HALO := 0.16            # strength of each of the three discs of a lit bui
 const FURNACE_GLOW := 0.11    # strength of each disc of the furnace glow
 const DISC_STEPS := [1.0, 0.72, 0.48]
 const CREATURE_GLOW := 0.075  # strength of each disc of the cold glow under a creature
-const SWEEP_SPEED := 0.45     # radians a second: a searchlight's beam goes round in about 14 seconds
-const SWEEP_HALF_ANGLE := 0.3 # the beam is about 34 degrees wide
-var sweep: bool = true         # the beams sweep (a setting); the lit ground is there either way
 var _animate: bool = false     # true while furnaces glow on screen: the glow flickers, so the layer redraws a few times a second
 var _since: float = 0.0
 
@@ -40,7 +38,7 @@ func _process(delta: float) -> void:
     if not _animate or not is_visible_in_tree():
         return
     _since += delta
-    if _since >= 0.12:
+    if _since >= 0.066:
         _since = 0.0
         queue_redraw()
 
@@ -65,6 +63,7 @@ func _draw() -> void:
     _animate = false
     if dark <= 0.0:
         return
+    MapClip.clip(self, map_view)
     var to_me: Transform2D = get_global_transform().affine_inverse() * map_view.get_global_transform()
     var view := Rect2(Vector2.ZERO, map_view.size)
     var mini: Rect2 = map_view.minimap_rect()
@@ -94,9 +93,6 @@ func _draw() -> void:
 
     var lit: Dictionary = _draw_beams(beams, to_me, view, dark)
     _draw_creatures(lit, to_me, view, dark)
-    if sweep and not beams.is_empty():
-        _animate = true
-        _draw_sweeps(beams, to_me, view, dark)
 
 
 ## Warm light as stacked discs: the edge stays visible, and the centre is brighter than the rim.
@@ -122,8 +118,7 @@ func _draw_beams(beams: Array, to_me: Transform2D, view: Rect2, dark: float) -> 
     return tiles
 
 
-## Creatures glow faintly cold green on the ground under them, and one caught in a searchlight's ground is lit up: its picture is
-## brightened and ringed in pale light.
+## Creatures glow faintly cold green on the ground under them, and one caught in a searchlight's ground is lit up: its picture is brightened.
 func _draw_creatures(lit: Dictionary, to_me: Transform2D, view: Rect2, dark: float) -> void:
     if state.aliens.is_empty():
         return
@@ -142,38 +137,13 @@ func _draw_creatures(lit: Dictionary, to_me: Transform2D, view: Rect2, dark: flo
             var tex: Texture2D = ArtLibrary.alien(str(a["type"]))
             if tex != null:
                 draw_texture_rect(tex, Rect2(to_me * r.grow(-1).position, r.grow(-1).size), false, Color(1.0, 1.0, 0.9, 0.6 * dark))
-            draw_circle(c, tile * 0.5, Color(1.0, 0.98, 0.8, 0.10 * dark))
-            draw_arc(c, tile * 0.52, 0.0, TAU, 28, Color(1.0, 0.97, 0.78, 0.55 * dark), maxf(1.5, tile * 0.04))
 
 
-## Where a searchlight's beam points at time t (seconds): each tower has its own start, so they do not turn in step.
-static func sweep_angle(t: float, x: int, y: int) -> float:
-    return fposmod(t * SWEEP_SPEED + float((x * 7 + y * 13) % 17) * 0.37, TAU)
-
-
-## The beam of the searchlight at (x, y) as a fan of points round its centre c, pointing along `angle`, `length` long.
-static func sweep_fan(c: Vector2, angle: float, length: float, steps: int = 8) -> PackedVector2Array:
-    var pts := PackedVector2Array([c])
-    for i in steps + 1:
-        var a: float = angle - SWEEP_HALF_ANGLE + 2.0 * SWEEP_HALF_ANGLE * float(i) / float(steps)
-        pts.append(c + Vector2(cos(a), sin(a)) * length)
-    return pts
-
-
-## A pale beam turning inside the ground each lit searchlight covers: bright at the tower, fading to nothing at the edge. It
-## never reaches beyond the square the light covers (its length is the distance to the nearest side).
-func _draw_sweeps(beams: Array, to_me: Transform2D, view: Rect2, dark: float) -> void:
-    var tile: float = float(map_view.tile)
-    var t: float = float(Time.get_ticks_msec()) * 0.001
-    for q in beams:
-        var r: Rect2 = map_view._tile_rect(int(q[0]), int(q[1]))
-        var c: Vector2 = to_me * r.get_center()
-        var length: float = (float(q[2]) + 0.5) * tile
-        if not view.grow(length).has_point(c):
-            continue
-        var fan: PackedVector2Array = sweep_fan(c, sweep_angle(t, int(q[0]), int(q[1])), length)
-        var cols := PackedColorArray()
-        for i in fan.size():
-            cols.append(Color(1.0, 0.96, 0.75, 0.30 * dark) if i == 0 else Color(1.0, 0.96, 0.75, 0.0))
-        draw_polygon(fan, cols)
-        draw_circle(c + Vector2(0, -tile * 0.25), maxf(2.0, tile * 0.05), Color(1.0, 0.98, 0.8, 0.9 * dark))
+## The lit searchlights, as [x, y, range].
+static func searchlights(state_ref) -> Array:
+    var out: Array = []
+    for b in state_ref.buildings:
+        var def: Dictionary = state_ref.data["buildings"][b["type"]]
+        if str(def["kind"]) == "light" and str(b["status"]) == "lit" and is_lit(state_ref, b):
+            out.append([int(b["x"]), int(b["y"]), int(def["range"])])
+    return out

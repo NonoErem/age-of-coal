@@ -299,11 +299,17 @@ func _initialize() -> void:
     scene.change_smoke(true)
     check(scene.chimneys.enabled, "and back on")
     check(scene.fires != null and scene.fires.get_index() > scene.night.get_index(), "fires are lights: they sit above the night layer")
-    check(scene.menu.sweep_check.button_pressed == scene.settings.sweep and scene.night_lights.sweep, "the searchlights sweep, and the menu has its switch")
+    check(scene.menu.sweep_check.button_pressed == scene.settings.sweep and scene.sweep.enabled, "the searchlights sweep, and the menu has its switch")
     scene.menu.sweep_check.button_pressed = false
-    check(not scene.settings.sweep and not scene.night_lights.sweep, "switching the sweep off in the menu stops it at once")
+    check(not scene.settings.sweep and not scene.sweep.enabled, "switching the sweep off in the menu stops it at once")
     scene.change_sweep(true)
-    check(scene.night_lights.sweep, "and back on")
+    check(scene.sweep.enabled, "and back on")
+    check(scene.desk_lamp != null and scene.desk_lamp.visible and scene.menu.lamp_check.button_pressed == scene.settings.lamp, "the desk lamp is on, and the menu has its switch")
+    check(scene.desk_lamp.get_index() > scene.night.get_index() and scene.desk_lamp.get_index() < scene.telegram.get_index() and scene.desk_lamp.get_index() < scene.menu.get_index(), "it lights the interface, and the menu and telegrams stay above it")
+    scene.menu.lamp_check.button_pressed = false
+    check(not scene.settings.lamp and not scene.desk_lamp.visible, "switching it off in the menu darkens nothing")
+    scene.change_lamp(true)
+    check(scene.desk_lamp.visible, "and back on")
     var amb_was: float = scene.settings.volumes["ambience"]
     scene.menu.volume_sliders["ambience"].value = 0.25
     check(is_equal_approx(scene.settings.volumes["ambience"], 0.25) and absf(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Ambience")) - linear_to_db(0.25)) < 0.01, "moving a slider changes that sound at once")

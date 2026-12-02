@@ -2,12 +2,13 @@ extends Control
 ## Fires in the ruins of destroyed buildings: flickering flames, a few sparks and a warm glow, for the days a ruin burns
 ## (`ruins.burn_days` in crisis.json), dying down as it burns out. The black smoke is the smoke layer's (ui/chimneys.gd).
 ## Lights, so this sits above the night layer and adds to what is under it. Never takes the mouse.
-## Redraws about 15 times a second, only while a fire is on screen.
+## Redraws about 30 times a second, only while a fire is on screen.
 
 const Crisis = preload("res://sim/crisis.gd")
+const MapClip = preload("res://ui/map_clip.gd")
 
 const MAX_FIRES := 40
-const FPS := 15.0
+const FPS := 30.0
 const TONGUES := 4
 const SPARKS := 3
 
@@ -75,6 +76,7 @@ func _draw() -> void:
     _drawn_fire = false
     if state == null or map_view == null or not map_view.is_visible_in_tree() or state.ruins.is_empty():
         return
+    MapClip.clip(self, map_view)
     var to_me: Transform2D = get_global_transform().affine_inverse() * map_view.get_global_transform()
     var tile: float = float(map_view.tile)
     var dark: float = Crisis.darkness(state)

@@ -23,6 +23,7 @@ var ui_scale: float = 1.0
 var night: float = 1.0
 var smoke: bool = true                                  # animated chimney smoke
 var sweep: bool = true                                  # searchlight beams sweep round at night
+var lamp: bool = true                                   # the interface is lit by a desk lamp
 var volumes: Dictionary = SOUND_DEFAULTS.duplicate()   # 0..1 for each bus, in steps of 0.05
 var mute_unfocused: bool = true                         # silence when the game window is not in front
 
@@ -56,6 +57,7 @@ static func load_from(path: String = PATH) -> RefCounted:
     s.mute_unfocused = bool(parsed.get("mute_unfocused", true))
     s.smoke = bool(parsed.get("smoke", true))
     s.sweep = bool(parsed.get("sweep", true))
+    s.lamp = bool(parsed.get("lamp", true))
     return s
 
 
@@ -72,7 +74,7 @@ func save_to(path: String = PATH) -> int:
     var f: FileAccess = FileAccess.open(path, FileAccess.WRITE)
     if f == null:
         return FileAccess.get_open_error()
-    f.store_string(JSON.stringify({"window": window, "ui_scale": ui_scale, "night": night, "volumes": volumes, "mute_unfocused": mute_unfocused, "smoke": smoke, "sweep": sweep}))
+    f.store_string(JSON.stringify({"window": window, "ui_scale": ui_scale, "night": night, "volumes": volumes, "mute_unfocused": mute_unfocused, "smoke": smoke, "sweep": sweep, "lamp": lamp}))
     f.close()
     return OK
 

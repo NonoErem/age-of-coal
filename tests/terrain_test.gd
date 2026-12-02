@@ -11,6 +11,8 @@ const Settings = preload("res://game/settings.gd")
 const Style = preload("res://ui/style.gd")
 const NightLights = preload("res://ui/night_lights.gd")
 const Fires = preload("res://ui/fires.gd")
+const Sweep = preload("res://ui/sweep.gd")
+const DeskLamp = preload("res://ui/desk_lamp.gd")
 const Crisis = preload("res://sim/crisis.gd")
 const MapView = preload("res://game/map_view.gd")
 
@@ -283,22 +285,52 @@ func _init() -> void:
     check(Chimneys.chimneys(fg, Rect2i()).filter(func(e): return e.has("fire")).is_empty(), "and stop when the fire is out")
 
     # Creatures and searchlights at night.
-    var a0: float = NightLights.sweep_angle(0.0, 5, 5)
-    var a1: float = NightLights.sweep_angle(1.0, 5, 5)
-    check(absf(a1 - a0) > 0.1 and absf(a1 - a0) < 1.0, "a beam turns slowly (about %.0f degrees a second)" % rad_to_deg(NightLights.SWEEP_SPEED))
-    check(not is_equal_approx(NightLights.sweep_angle(3.0, 5, 5), NightLights.sweep_angle(3.0, 6, 9)), "two towers do not turn in step")
-    var fan: PackedVector2Array = NightLights.sweep_fan(Vector2(100, 100), 0.7, 4.5 * 48.0)
+    var a0: float = Sweep.angle(0.0, 5, 5)
+    var a1: float = Sweep.angle(1.0, 5, 5)
+    check(absf(a1 - a0) > 0.1 and absf(a1 - a0) < 1.0, "a beam turns slowly (about %.0f degrees a second)" % rad_to_deg(Sweep.SPEED))
+    check(not is_equal_approx(Sweep.angle(3.0, 5, 5), Sweep.angle(3.0, 6, 9)), "two towers do not turn in step")
+    var fan: PackedVector2Array = Sweep.fan(Vector2(100, 100), 0.7, 4.5 * 48.0)
     var in_square: bool = true
     for pt in fan:
         in_square = in_square and absf(pt.x - 100.0) <= 4.5 * 48.0 + 0.01 and absf(pt.y - 100.0) <= 4.5 * 48.0 + 0.01
     var diagonal: bool = true
     for ai in 24:
-        for pt in NightLights.sweep_fan(Vector2.ZERO, float(ai) * TAU / 24.0, 100.0):
+        for pt in Sweep.fan(Vector2.ZERO, float(ai) * TAU / 24.0, 100.0):
             diagonal = diagonal and absf(pt.x) <= 100.01 and absf(pt.y) <= 100.01
     check(in_square and diagonal and fan.size() == 10, "the beam is a fan from the tower that never leaves the square the light covers")
     var nsrc: String = FileAccess.get_file_as_string("res://ui/night_lights.gd")
     check("_draw_creatures(lit" in nsrc and "covered_tiles" in nsrc and "draw_texture_rect(tex" in nsrc, "a creature on ground a searchlight covers is drawn again, brighter")
+    check("draw_arc" not in nsrc, "with no ring drawn round it")
+    for layer_src in ["night_lights", "fires", "sweep"]:
+        check("MapClip.clip(self, map_view)" in FileAccess.get_file_as_string("res://ui/%s.gd" % layer_src), "the %s layer is clipped to the map, so it never lights the interface" % layer_src)
+    check(Fires.FPS >= 30.0 and "0.066" in nsrc, "fires redraw 30 times a second and the night lights 15, and the beams every frame (their own layer)")
+    var sw_src: String = FileAccess.get_file_as_string("res://ui/sweep.gd")
+    check("queue_redraw()" in sw_src.substr(sw_src.find("func _process"), 700) and "FPS" not in sw_src, "the beam layer redraws on every frame while a searchlight is lit")
     check(NightLights.CREATURE_GLOW > 0.0 and NightLights.CREATURE_GLOW <= NightLights.HALO, "the glow under a creature is faint (no stronger than a lit building's halo)")
+
+    # The desk lamp on the interface.
+    var still_near: bool = true
+    var moved: float = 0.0
+    var screen := Vector2(1280, 720)
+    var last_pos: Vector2 = DeskLamp.lamp_position(screen, 0.0)
+    for ts in range(0, 600):
+        var lp: Vector2 = DeskLamp.lamp_position(screen, float(ts) * 0.5)
+        var base: Vector2 = screen * DeskLamp.LAMP_AT
+        still_near = still_near and absf(lp.x - base.x) <= DeskLamp.SWAY.x * screen.x * 1.001 and absf(lp.y - base.y) <= DeskLamp.SWAY.y * screen.y * 1.001
+        moved = maxf(moved, lp.distance_to(last_pos))
+    check(still_near and moved > 1.0, "the lamp drifts a little (never more than %d px from its place) and does move" % int(DeskLamp.SWAY.x * screen.x))
+    check(DeskLamp.lamp_position(screen, 10.0).distance_to(DeskLamp.lamp_position(screen, 10.05)) < 2.0, "slowly: under 2 pixels in a twentieth of a second")
+    var warm_code: String = DeskLamp.shader_code("blend_add")
+    var dim_code: String = DeskLamp.shader_code("blend_mul")
+    check("inside" in warm_code and "inside" in dim_code and "vec4(1.0)" in dim_code and "vec4(0.0, 0.0, 0.0, 1.0)" in warm_code, "both layers leave the map's hole alone (multiply by 1, add 0)")
+    var worst: Array = []
+    for pr2 in [["INK", Style.INK], ["INK_SOFT", Style.INK_SOFT], ["GOOD_TEXT", Style.GOOD_TEXT], ["WARN_TEXT", Style.WARN_TEXT], ["BAD_TEXT", Style.BAD_TEXT], ["BRASS_TEXT", Style.BRASS_TEXT]]:
+        var dim: float = 1.0 - DeskLamp.SHADE
+        var ratio: float = contrast(Color(pr2[1].r * dim, pr2[1].g * dim, pr2[1].b * dim), Color(Style.PAPER.r * dim, Style.PAPER.g * dim, Style.PAPER.b * dim))
+        if ratio < 4.0:
+            worst.append("%s %.1f" % [pr2[0], ratio])
+    check(worst.is_empty(), "text stays readable even in the dimmest corner of the lamp's shade%s" % ("" if worst.is_empty() else " (weak: " + ", ".join(worst) + ")"))
+    check(Settings.new().lamp, "the lamp is on by default")
 
     # Settings and style.
     var path: String = "user://test_look_settings.json"

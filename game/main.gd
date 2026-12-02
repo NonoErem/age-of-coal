@@ -36,6 +36,8 @@ const NightLights = preload("res://ui/night_lights.gd")
 const Audio = preload("res://game/audio.gd")
 const Chimneys = preload("res://ui/chimneys.gd")
 const Fires = preload("res://ui/fires.gd")
+const Sweep = preload("res://ui/sweep.gd")
+const DeskLamp = preload("res://ui/desk_lamp.gd")
 
 const SPEEDS := [1, 2, 4]
 
@@ -63,6 +65,8 @@ var night_lights
 var audio
 var chimneys
 var fires
+var sweep
+var desk_lamp
 var map_view
 var inspector
 var build_bar
@@ -225,11 +229,19 @@ func _build_ui() -> void:
     add_child(night)
     night_lights = NightLights.new()
     night_lights.setup(state, map_view)
-    night_lights.sweep = settings.sweep
     add_child(night_lights)
+    sweep = Sweep.new()
+    sweep.setup(state, map_view)
+    sweep.enabled = settings.sweep
+    add_child(sweep)
     fires = Fires.new()
     fires.setup(state, map_view)
     add_child(fires)
+    # The desk lamp lights the interface only (the map is a hole in it); the menu and telegrams are above it, bright.
+    desk_lamp = DeskLamp.new()
+    desk_lamp.enabled = settings.lamp
+    desk_lamp.setup(map_view)
+    add_child(desk_lamp)
     audio = Audio.new()
     add_child(audio)
     audio.setup(state, map_view, settings)
@@ -246,6 +258,7 @@ func _build_ui() -> void:
     menu.volume_changed.connect(change_volume)
     menu.smoke_changed.connect(change_smoke)
     menu.sweep_changed.connect(change_sweep)
+    menu.lamp_changed.connect(change_lamp)
     menu.mute_unfocused_changed.connect(change_mute_unfocused)
     menu.quit_requested.connect(func() -> void: get_tree().quit())
     add_child(menu)
@@ -300,8 +313,15 @@ func change_volume(bus: String, value: float) -> void:
 
 func change_sweep(on: bool) -> void:
     settings.sweep = on
-    night_lights.sweep = on
-    night_lights.queue_redraw()
+    sweep.enabled = on
+    sweep.queue_redraw()
+    settings.save_to()
+
+
+func change_lamp(on: bool) -> void:
+    settings.lamp = on
+    desk_lamp.enabled = on
+    desk_lamp.visible = on
     settings.save_to()
 
 
@@ -333,7 +353,7 @@ func change_display(window_key: String, ui_scale: float) -> void:
 
 func open_menu() -> void:
     menu.set_display(settings.window, settings.ui_scale, settings.night)
-    menu.set_sound(settings.volumes, settings.mute_unfocused, settings.smoke, settings.sweep)
+    menu.set_sound(settings.volumes, settings.mute_unfocused, settings.smoke, settings.sweep, settings.lamp)
     menu.save_dir = save_dir
     menu.open(state.day > 1 or not state.buildings.is_empty())
 
@@ -923,6 +943,7 @@ func refresh_all() -> void:
     time_bar.refresh()
     night.refresh()
     night_lights.refresh()
+    sweep.refresh()
     _refresh_heavy(companies_panel)
     news_panel.refresh()
     inspector.refresh()
