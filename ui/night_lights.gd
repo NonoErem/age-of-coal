@@ -118,7 +118,7 @@ func _draw_beams(beams: Array, to_me: Transform2D, view: Rect2, dark: float) -> 
     return tiles
 
 
-## Creatures glow faintly cold green on the ground under them, and one caught in a searchlight's ground is lit up: its picture is brightened.
+## A creature caught in a searchlight's ground glows faintly cold green and is drawn brighter; in the dark it shows nothing extra.
 func _draw_creatures(lit: Dictionary, to_me: Transform2D, view: Rect2, dark: float) -> void:
     if state.aliens.is_empty():
         return
@@ -128,16 +128,16 @@ func _draw_creatures(lit: Dictionary, to_me: Transform2D, view: Rect2, dark: flo
         var r: Rect2 = map_view._tile_rect(int(a["x"]), int(a["y"]))
         if not view.grow(tile).intersects(r):
             continue
+        if not lit.has(Vector2i(int(a["x"]), int(a["y"]))):
+            continue   # a creature in the dark gives itself away by nothing: that is what searchlights are for
         _animate = true
         var c: Vector2 = to_me * r.get_center()
         var pulse: float = 0.85 + 0.15 * sin(t * 2.2 + float(int(a["id"]) * 5))
         for k in DISC_STEPS:
             draw_circle(c, tile * 1.15 * k, Color(0.18, 0.55, 0.3, CREATURE_GLOW * dark * pulse))
-        if lit.has(Vector2i(int(a["x"]), int(a["y"]))):
-            var tex: Texture2D = ArtLibrary.alien(str(a["type"]))
-            if tex != null:
-                draw_texture_rect(tex, Rect2(to_me * r.grow(-1).position, r.grow(-1).size), false, Color(1.0, 1.0, 0.9, 0.6 * dark))
-
+        var tex: Texture2D = ArtLibrary.alien(str(a["type"]))
+        if tex != null:
+            draw_texture_rect(tex, Rect2(to_me * r.grow(-1).position, r.grow(-1).size), false, Color(1.0, 1.0, 0.9, 0.6 * dark))
 
 ## The lit searchlights, as [x, y, range].
 static func searchlights(state_ref) -> Array:

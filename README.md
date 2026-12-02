@@ -560,7 +560,7 @@ There is no end. Everything grows with "crisis years" since the landing, until t
 
 ## Light layers and the desk lamp
 - The searchlight beams are their own layer (`ui/sweep.gd`) and redraw every frame, so they turn smoothly; the other night lights redraw 15 times a second, the fires 30.
-- Every light layer is clipped to the map (`ui/map_clip.gd`), so nothing glows over the panels. A creature caught in a beam is simply drawn brighter, with no ring.
+- Every light layer is clipped to the map (`ui/map_clip.gd`), so nothing glows over the panels. A creature caught in the searchlights' ground is drawn brighter and glows, with no ring; outside them it has no glow.
 - The interface has its own light, a desk lamp (`ui/desk_lamp.gd`): a wide warm beam slants down from above the screen and swings slowly (28 s there and back, about 35 degrees each way) across every panel; the interface out of the beam is dimmed 20%. The map is a hole in it and is untouched. Menu: "Desk lamp (animated)".
 - "Show fps and lag spikes" (menu, off by default; `ui/perf_meter.gd`): a small readout top left with frames a second, the worst frame of the last 10 s, and the number of spikes (a frame of 40 ms or more and 2.5x the usual) with the last one.
 
@@ -611,7 +611,7 @@ Price impact is still worked out good by good (`volume_today`). Dear goods now s
   over the warning and the landing (22% dark at the landing, was 12%), then plum, then the blue of full night. Remove `gradient` for the one `color`.
 - **Ruins and fires.** A destroyed building (not walls or track) leaves a scorched patch that stays until something is built on the spot (the newest 150 are kept,
   saved with the game; older saves load without them). For `ruins.burn_days` (14) days it also burns: flames, sparks, a glow and black smoke, all dying down (`ui/fires.gd`, `ui/chimneys.gd`).
-- **Creatures.** Each has a faint cold green glow on the ground under it. One standing on ground a searchlight covers is drawn again, brighter, and ringed in pale light.
+- **Creatures.** Only one standing on ground a searchlight covers shows: it gets a faint cold green glow and is drawn brighter. In the dark nothing gives it away, which is what the searchlights are for.
 - **Searchlight sweep.** A pale beam turns slowly (about 14 seconds a round, each tower out of step) inside the square each lit searchlight covers; the lit ground itself is unchanged.
   Menu: "Searchlights sweep (animated)", on by default.
 - `tools/shot_scenarios.gd`: `night_crisis`, `dusk_early`, `dusk_mid`.

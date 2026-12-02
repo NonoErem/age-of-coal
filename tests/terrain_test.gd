@@ -302,6 +302,7 @@ func _init() -> void:
     var nsrc: String = FileAccess.get_file_as_string("res://ui/night_lights.gd")
     check("_draw_creatures(lit" in nsrc and "covered_tiles" in nsrc and "draw_texture_rect(tex" in nsrc, "a creature on ground a searchlight covers is drawn again, brighter")
     check("draw_arc" not in nsrc, "with no ring drawn round it")
+    check("if not lit.has(Vector2i(int(a[\"x\"]), int(a[\"y\"]))):\n            continue" in nsrc, "a creature outside the searchlights has no glow at all")
     for layer_src in ["night_lights", "fires", "sweep"]:
         check("MapClip.clip(self, map_view)" in FileAccess.get_file_as_string("res://ui/%s.gd" % layer_src), "the %s layer is clipped to the map, so it never lights the interface" % layer_src)
     check(Fires.FPS >= 30.0 and "0.066" in nsrc, "fires redraw 30 times a second and the night lights 15, and the beams every frame (their own layer)")
