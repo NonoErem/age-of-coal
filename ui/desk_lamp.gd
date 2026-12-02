@@ -1,14 +1,16 @@
 extends Control
-## The interface lit by a lamp on the desk: a warm pool of light on the panels that sways a little, with the far corners a touch darker,
-## as if the whole screen were papers under an office lamp. The map is left out (a hole in both layers), so it is not lit or dimmed at all.
-## Two full-screen shader layers: one dims towards the edges (multiply), one adds the warm light. All work is on the graphics card;
-## the script only moves the lamp a little each frame. A setting (menu: Desk lamp) turns it off. Never takes the mouse.
+## The interface lit by a desk lamp: a wide beam of warm light slants down from above the screen and swings slowly from one side to the
+## other and back, passing over every panel; outside the beam the interface is dimmed. The map is left out (a hole in both layers), so
+## it is not lit or dimmed at all. Two full-screen shader layers: one dims what is out of the beam (multiply), one adds the warm light.
+## All the work is on the graphics card; the script only turns the beam. A setting (menu: Desk lamp) turns it off. Never takes the mouse.
 
-const SHADE := 0.14        # how much the farthest corners are dimmed (0.14 = to 86%)
-const WARMTH := 0.11       # how bright the warm light is, at the lamp
-const LAMP_AT := Vector2(0.80, 0.18)   # where the lamp is, as a share of the screen: up on the right
-const RADIUS := 1.05       # how far the light reaches, in screen heights
-const SWAY := Vector2(0.018, 0.012)    # how far it drifts, in screen widths and heights
+const SHADE := 0.20        # how much the interface out of the beam is dimmed (0.2 = to 80%)
+const WARMTH := 0.24       # how bright the warm light is, at the lamp
+const ORIGIN := Vector2(0.5, -0.35)    # where the lamp is, as a share of the screen: above the middle
+const SWING := 0.62        # radians the beam swings to each side of straight down (about 35 degrees)
+const PERIOD := 28.0       # seconds for the beam to go across and back
+const HALF_ANGLE := 0.42   # half the width of the beam (about 24 degrees)
+const REACH := 1.5         # how far the light carries, in screen heights
 const WARM := Color(1.0, 0.82, 0.52)
 
 var map_view
@@ -33,14 +35,18 @@ static func shader_code(blend: String) -> String:
 render_mode %s;
 uniform vec2 area;      // size of the screen, in the same units as the rest
 uniform vec2 lamp;      // where the lamp is
-uniform float radius;
+uniform float heading;  // which way the beam points, from straight down
+uniform float half_angle;
+uniform float reach;
 uniform vec4 hole;      // the map: x, y, width, height. The lamp does nothing there.
 uniform float amount;
 uniform vec3 warm;
 void fragment() {
     vec2 p = UV * area;
-    vec2 q = (p - lamp) / vec2(radius * 1.15, radius);
-    float lit = exp(-dot(q, q) * 2.2);
+    vec2 d = p - lamp;
+    float off = abs(atan(d.x, d.y) - heading);
+    float cone = smoothstep(half_angle, half_angle * 0.25, off);
+    float lit = cone * (0.45 + 0.55 * exp(-length(d) / reach));
     bool inside = p.x > hole.x && p.y > hole.y && p.x < hole.x + hole.z && p.y < hole.y + hole.w;
     %s
 }
@@ -58,15 +64,15 @@ func _layer(blend: String) -> ColorRect:
     mat.shader = sh
     mat.set_shader_parameter("amount", SHADE if blend == "blend_mul" else WARMTH)
     mat.set_shader_parameter("warm", Vector3(WARM.r, WARM.g, WARM.b))
+    mat.set_shader_parameter("half_angle", HALF_ANGLE)
     r.material = mat
     add_child(r)
     return r
 
 
-## Where the lamp is at time t (seconds), in pixels, for a screen of this size: the base spot and a slow drift, never far from it.
-static func lamp_position(area: Vector2, t: float) -> Vector2:
-    var drift := Vector2(sin(t * 0.31) + 0.45 * sin(t * 0.83 + 1.7), sin(t * 0.23 + 0.9) + 0.4 * sin(t * 0.61)) / 1.45
-    return area * LAMP_AT + Vector2(drift.x * SWAY.x * area.x, drift.y * SWAY.y * area.y)
+## Which way the beam points at time t (seconds), in radians from straight down: it swings smoothly from side to side.
+static func beam_heading(t: float) -> float:
+    return SWING * sin(t * TAU / PERIOD)
 
 
 func _process(delta: float) -> void:
@@ -76,12 +82,10 @@ func _process(delta: float) -> void:
     _t += delta
     var area: Vector2 = size
     var hole := Rect2(map_view.global_position - global_position, map_view.size)
-    # A faint breathing of the lamp's brightness, so it is not dead still.
-    var breath: float = 1.0 + 0.025 * sin(_t * 1.7) + 0.015 * sin(_t * 4.1)
     for layer in [_shade, _glow]:
         var m: ShaderMaterial = layer.material
         m.set_shader_parameter("area", area)
-        m.set_shader_parameter("lamp", lamp_position(area, _t))
-        m.set_shader_parameter("radius", RADIUS * area.y)
+        m.set_shader_parameter("lamp", area * ORIGIN)
+        m.set_shader_parameter("heading", beam_heading(_t))
+        m.set_shader_parameter("reach", REACH * area.y)
         m.set_shader_parameter("hole", Vector4(hole.position.x, hole.position.y, hole.size.x, hole.size.y))
-    _glow.material.set_shader_parameter("amount", WARMTH * breath)

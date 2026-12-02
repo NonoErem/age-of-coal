@@ -38,6 +38,7 @@ const Chimneys = preload("res://ui/chimneys.gd")
 const Fires = preload("res://ui/fires.gd")
 const Sweep = preload("res://ui/sweep.gd")
 const DeskLamp = preload("res://ui/desk_lamp.gd")
+const PerfMeter = preload("res://ui/perf_meter.gd")
 
 const SPEEDS := [1, 2, 4]
 
@@ -67,6 +68,7 @@ var chimneys
 var fires
 var sweep
 var desk_lamp
+var perf_meter
 var map_view
 var inspector
 var build_bar
@@ -259,6 +261,7 @@ func _build_ui() -> void:
     menu.smoke_changed.connect(change_smoke)
     menu.sweep_changed.connect(change_sweep)
     menu.lamp_changed.connect(change_lamp)
+    menu.perf_changed.connect(change_perf)
     menu.mute_unfocused_changed.connect(change_mute_unfocused)
     menu.quit_requested.connect(func() -> void: get_tree().quit())
     add_child(menu)
@@ -270,6 +273,10 @@ func _build_ui() -> void:
     newspaper.setup()
     newspaper.closed.connect(refresh_all)
     add_child(newspaper)
+    perf_meter = PerfMeter.new()
+    perf_meter.setup()
+    perf_meter.visible = settings.perf
+    add_child(perf_meter)
 
 
 func _notification(what: int) -> void:
@@ -318,6 +325,12 @@ func change_sweep(on: bool) -> void:
     settings.save_to()
 
 
+func change_perf(on: bool) -> void:
+    settings.perf = on
+    perf_meter.visible = on
+    settings.save_to()
+
+
 func change_lamp(on: bool) -> void:
     settings.lamp = on
     desk_lamp.enabled = on
@@ -353,7 +366,7 @@ func change_display(window_key: String, ui_scale: float) -> void:
 
 func open_menu() -> void:
     menu.set_display(settings.window, settings.ui_scale, settings.night)
-    menu.set_sound(settings.volumes, settings.mute_unfocused, settings.smoke, settings.sweep, settings.lamp)
+    menu.set_sound(settings.volumes, settings.mute_unfocused, settings.smoke, settings.sweep, settings.lamp, settings.perf)
     menu.save_dir = save_dir
     menu.open(state.day > 1 or not state.buildings.is_empty())
 

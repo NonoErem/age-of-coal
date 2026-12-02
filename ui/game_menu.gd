@@ -17,6 +17,7 @@ signal volume_changed(bus: String, value: float)
 signal smoke_changed(on: bool)
 signal sweep_changed(on: bool)
 signal lamp_changed(on: bool)
+signal perf_changed(on: bool)
 signal mute_unfocused_changed(on: bool)
 
 var save_dir: String = SaveManager.DEFAULT_DIR
@@ -30,6 +31,7 @@ var mute_check: CheckBox
 var smoke_check: CheckBox
 var sweep_check: CheckBox
 var lamp_check: CheckBox
+var perf_check: CheckBox
 var _quiet: bool = false              # true while showing the settings, so no change is announced
 var bottom_box: HBoxContainer
 var message_label: Label
@@ -120,12 +122,21 @@ func setup() -> void:
 
     lamp_check = CheckBox.new()
     lamp_check.text = "Desk lamp (animated)"
-    lamp_check.tooltip_text = "The panels are lit by a lamp that sways a little. The map is not affected."
+    lamp_check.tooltip_text = "A desk lamp whose beam swings slowly across the panels. The map is not affected."
     lamp_check.add_theme_font_size_override("font_size", 13)
     lamp_check.toggled.connect(func(on: bool) -> void:
         if not _quiet:
             lamp_changed.emit(on))
     box.add_child(lamp_check)
+
+    perf_check = CheckBox.new()
+    perf_check.text = "Show fps and lag spikes"
+    perf_check.tooltip_text = "A small readout in the top left corner: frames a second, the longest recent frame, and how many lag spikes there were in the last 10 seconds."
+    perf_check.add_theme_font_size_override("font_size", 13)
+    perf_check.toggled.connect(func(on: bool) -> void:
+        if not _quiet:
+            perf_changed.emit(on))
+    box.add_child(perf_check)
 
     var sound_row := HBoxContainer.new()
     sound_row.add_theme_constant_override("separation", 8)
@@ -196,11 +207,12 @@ func set_display(window_key: String, ui_scale: float, night: float = 1.0) -> voi
 
 
 ## Shows the current sound settings without announcing a change.
-func set_sound(volumes: Dictionary, mute_unfocused: bool, smoke: bool = true, sweep: bool = true, lamp: bool = true) -> void:
+func set_sound(volumes: Dictionary, mute_unfocused: bool, smoke: bool = true, sweep: bool = true, lamp: bool = true, perf: bool = false) -> void:
     _quiet = true
     smoke_check.button_pressed = smoke
     sweep_check.button_pressed = sweep
     lamp_check.button_pressed = lamp
+    perf_check.button_pressed = perf
     for bus in volume_sliders:
         volume_sliders[bus].value = float(volumes.get(bus, 1.0))
     mute_check.button_pressed = mute_unfocused

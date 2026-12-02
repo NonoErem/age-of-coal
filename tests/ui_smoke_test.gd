@@ -309,6 +309,11 @@ func _initialize() -> void:
     scene.menu.lamp_check.button_pressed = false
     check(not scene.settings.lamp and not scene.desk_lamp.visible, "switching it off in the menu darkens nothing")
     scene.change_lamp(true)
+    check(not scene.perf_meter.visible and not scene.settings.perf, "the fps readout is off by default")
+    scene.menu.perf_check.button_pressed = true
+    check(scene.perf_meter.visible and scene.settings.perf and scene.perf_meter.get_index() > scene.newspaper.get_index(), "switching it on in the menu shows it above everything")
+    scene.change_perf(false)
+    check(not scene.perf_meter.visible, "and off again")
     check(scene.desk_lamp.visible, "and back on")
     var amb_was: float = scene.settings.volumes["ambience"]
     scene.menu.volume_sliders["ambience"].value = 0.25

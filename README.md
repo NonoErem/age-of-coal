@@ -561,7 +561,8 @@ There is no end. Everything grows with "crisis years" since the landing, until t
 ## Light layers and the desk lamp
 - The searchlight beams are their own layer (`ui/sweep.gd`) and redraw every frame, so they turn smoothly; the other night lights redraw 15 times a second, the fires 30.
 - Every light layer is clipped to the map (`ui/map_clip.gd`), so nothing glows over the panels. A creature caught in a beam is simply drawn brighter, with no ring.
-- The interface has its own light, a desk lamp (`ui/desk_lamp.gd`): a warm pool up on the right that sways a little, with the far corners slightly dimmed. The map is a hole in it and is untouched. Menu: "Desk lamp (animated)".
+- The interface has its own light, a desk lamp (`ui/desk_lamp.gd`): a wide warm beam slants down from above the screen and swings slowly (28 s there and back, about 35 degrees each way) across every panel; the interface out of the beam is dimmed 20%. The map is a hole in it and is untouched. Menu: "Desk lamp (animated)".
+- "Show fps and lag spikes" (menu, off by default; `ui/perf_meter.gd`): a small readout top left with frames a second, the worst frame of the last 10 s, and the number of spikes (a frame of 40 ms or more and 2.5x the usual) with the last one.
 
 ## Not built yet
 

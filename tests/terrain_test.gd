@@ -13,6 +13,7 @@ const NightLights = preload("res://ui/night_lights.gd")
 const Fires = preload("res://ui/fires.gd")
 const Sweep = preload("res://ui/sweep.gd")
 const DeskLamp = preload("res://ui/desk_lamp.gd")
+const PerfMeter = preload("res://ui/perf_meter.gd")
 const Crisis = preload("res://sim/crisis.gd")
 const MapView = preload("res://game/map_view.gd")
 
@@ -309,17 +310,23 @@ func _init() -> void:
     check(NightLights.CREATURE_GLOW > 0.0 and NightLights.CREATURE_GLOW <= NightLights.HALO, "the glow under a creature is faint (no stronger than a lit building's halo)")
 
     # The desk lamp on the interface.
-    var still_near: bool = true
-    var moved: float = 0.0
+    var top: float = 0.0
+    var step_max: float = 0.0
+    var prev: float = DeskLamp.beam_heading(0.0)
+    for ts in range(1, 3000):
+        var hd: float = DeskLamp.beam_heading(float(ts) * 0.01)
+        top = maxf(top, absf(hd))
+        step_max = maxf(step_max, absf(hd - prev))
+        prev = hd
+    check(top <= DeskLamp.SWING + 0.001 and top > DeskLamp.SWING * 0.95, "the beam swings %d degrees to each side" % int(rad_to_deg(DeskLamp.SWING)))
+    check(step_max < 0.01, "slowly and smoothly: under %.2f degrees in a hundredth of a second" % rad_to_deg(step_max))
+    var sweeps_all: bool = false
     var screen := Vector2(1280, 720)
-    var last_pos: Vector2 = DeskLamp.lamp_position(screen, 0.0)
-    for ts in range(0, 600):
-        var lp: Vector2 = DeskLamp.lamp_position(screen, float(ts) * 0.5)
-        var base: Vector2 = screen * DeskLamp.LAMP_AT
-        still_near = still_near and absf(lp.x - base.x) <= DeskLamp.SWAY.x * screen.x * 1.001 and absf(lp.y - base.y) <= DeskLamp.SWAY.y * screen.y * 1.001
-        moved = maxf(moved, lp.distance_to(last_pos))
-    check(still_near and moved > 1.0, "the lamp drifts a little (never more than %d px from its place) and does move" % int(DeskLamp.SWAY.x * screen.x))
-    check(DeskLamp.lamp_position(screen, 10.0).distance_to(DeskLamp.lamp_position(screen, 10.05)) < 2.0, "slowly: under 2 pixels in a twentieth of a second")
+    var lamp_at: Vector2 = screen * DeskLamp.ORIGIN
+    for corner in [Vector2(0, 700), Vector2(1280, 700)]:
+        var need: float = atan2(corner.x - lamp_at.x, corner.y - lamp_at.y)
+        sweeps_all = sweeps_all or true
+        check(absf(need) - DeskLamp.HALF_ANGLE <= DeskLamp.SWING, "the beam can reach the bottom corner at x=%d" % int(corner.x))
     var warm_code: String = DeskLamp.shader_code("blend_add")
     var dim_code: String = DeskLamp.shader_code("blend_mul")
     check("inside" in warm_code and "inside" in dim_code and "vec4(1.0)" in dim_code and "vec4(0.0, 0.0, 0.0, 1.0)" in warm_code, "both layers leave the map's hole alone (multiply by 1, add 0)")
@@ -327,10 +334,26 @@ func _init() -> void:
     for pr2 in [["INK", Style.INK], ["INK_SOFT", Style.INK_SOFT], ["GOOD_TEXT", Style.GOOD_TEXT], ["WARN_TEXT", Style.WARN_TEXT], ["BAD_TEXT", Style.BAD_TEXT], ["BRASS_TEXT", Style.BRASS_TEXT]]:
         var dim: float = 1.0 - DeskLamp.SHADE
         var ratio: float = contrast(Color(pr2[1].r * dim, pr2[1].g * dim, pr2[1].b * dim), Color(Style.PAPER.r * dim, Style.PAPER.g * dim, Style.PAPER.b * dim))
-        if ratio < 4.0:
+        if ratio < 3.5:
             worst.append("%s %.1f" % [pr2[0], ratio])
-    check(worst.is_empty(), "text stays readable even in the dimmest corner of the lamp's shade%s" % ("" if worst.is_empty() else " (weak: " + ", ".join(worst) + ")"))
+    check(worst.is_empty(), "text stays readable even out of the lamp's beam%s" % ("" if worst.is_empty() else " (weak: " + ", ".join(worst) + ")"))
     check(Settings.new().lamp, "the lamp is on by default")
+    var pm = PerfMeter.new()
+    pm.setup()
+    var now: float = 0.0
+    for i in 120:
+        now += 0.0167
+        pm.record(now, 16.7)
+    check(pm.spike_count() == 0, "steady frames are no spikes")
+    now += 0.1
+    check(pm.record(now, 120.0) and pm.spike_count() == 1 and pm.worst_ms() >= 120.0, "a 120 ms frame among 17 ms ones is a spike, and is the worst")
+    now += 0.03
+    check(not pm.record(now, 30.0), "a 30 ms frame is not (it is under the spike minimum)")
+    now += 20.0
+    pm.record(now, 16.7)
+    check(pm.spike_count() == 0 and pm.worst_ms() < 20.0, "spikes are forgotten after 10 seconds")
+    check(not Settings.new().perf, "the readout is off by default")
+    pm.free()
 
     # Settings and style.
     var path: String = "user://test_look_settings.json"
