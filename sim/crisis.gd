@@ -780,23 +780,47 @@ static func _ammo_goods(state) -> Array:
 
 ## Share by which hired wages are lowered at this tile (0 before the landing).
 static func labour_discount(state, x: int, y: int) -> float:
+    var r: Array = discount_rates(state)
+    if float(r[2]) <= 0.0:
+        return 0.0
+    return minf(float(r[2]), float(r[0]) + float(r[1]) * safety(state, x, y))
+
+
+## The parts of the wage drop that do not depend on the tile, for loops over every building:
+## the discount at a tile of safety s is min(r[2], r[0] + r[1] * s). All zero before the landing.
+## (Plain floats in an array, not a vector: vectors keep less precision, and wages are rounded to whole workers.)
+static func discount_rates(state) -> Array:
     var l: Dictionary = labour_cfg(state)
     if l.is_empty() or not landed(state):
-        return 0.0
+        return [0.0, 0.0, 0.0]
     var exposed: float = float(l["exposed_share"])
-    return minf(float(l["max_discount"]), wage_drop(state) * (exposed + (1.0 - exposed) * safety(state, x, y)))
+    var drop: float = wage_drop(state)
+    return [drop * exposed, drop * (1.0 - exposed), float(l["max_discount"])]
+
+
+## The hire share at a tile of safety s is r[0] + (r[1] - r[0]) * s: r[0] on open ground, r[1] fully defended. [1, 1] before the landing.
+static func hire_rates(state) -> Array:
+    var l: Dictionary = labour_cfg(state)
+    if l.is_empty() or not landed(state):
+        return [1.0, 1.0]
+    var t: float = years(state)
+    var prot: float = maxf(float(l["hire_protected_min"]), float(l["hire_protected_at_landing"]) - float(l["hire_protected_per_year"]) * t)
+    var expo: float = maxf(float(l["hire_exposed_min"]), float(l["hire_exposed_at_landing"]) - float(l["hire_exposed_per_year"]) * t)
+    return [expo, prot]
+
+
+## Safety of every tile at once (tile_key -> 0..1; missing means 0), for loops over every building.
+static func safety_map(state) -> Dictionary:
+    return _safety_map(state)
 
 
 ## Share of the empty places in a crew that hired workers will fill at this tile.
 ## Everybody before the landing; then fewer every year, and far fewer where no supplied defense reaches.
 static func hire_share(state, x: int, y: int) -> float:
-    var l: Dictionary = labour_cfg(state)
-    if l.is_empty() or not landed(state):
+    var r: Array = hire_rates(state)
+    if not landed(state) or labour_cfg(state).is_empty():
         return 1.0
-    var t: float = years(state)
-    var prot: float = maxf(float(l["hire_protected_min"]), float(l["hire_protected_at_landing"]) - float(l["hire_protected_per_year"]) * t)
-    var expo: float = maxf(float(l["hire_exposed_min"]), float(l["hire_exposed_at_landing"]) - float(l["hire_exposed_per_year"]) * t)
-    return expo + (prot - expo) * safety(state, x, y)
+    return float(r[0]) + (float(r[1]) - float(r[0])) * safety(state, x, y)
 
 
 ## Share taken off the cost of a new building at this tile.

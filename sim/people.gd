@@ -45,6 +45,13 @@ static func staff(state) -> void:
     for b in state.buildings:
         if not PRIORITY_KINDS.has(str(defs[b["type"]]["kind"])):
             order.append(b)
+    # Worked out once for the whole loop (asking per building cost a large base a frame or two on every build).
+    var rates: Array = Crisis.hire_rates(state)
+    var landed: bool = Crisis.landed(state)
+    var everyone: bool = not landed or Crisis.labour_cfg(state).is_empty()
+    var smap: Dictionary = {} if everyone else Crisis.safety_map(state)
+    var lo: float = float(rates[0])
+    var hi: float = float(rates[1])
     for b in order:
         var def: Dictionary = state.def_of(b)
         var crew: int = crew_of(def)
@@ -55,13 +62,14 @@ static func staff(state) -> void:
             yours = mini(mini(crew, free), tools_left)
             free -= yours
             tools_left -= yours
-        var hired: int = int(round(float(crew - yours) * hire_share(state, int(b["x"]), int(b["y"]))))
+        var share: float = 1.0 if everyone else lo + (hi - lo) * float(smap.get(state.tile_key(int(b["x"]), int(b["y"])), 0.0))
+        var hired: int = int(round(float(crew - yours) * share))
         b["crew_yours"] = yours
         b["crew_hired"] = hired
         if str(def["kind"]) == "shelter":
             if bool(b.get("stopped", false)):
                 b["status"] = "stopped"
-            elif not Crisis.landed(state):
+            elif not landed:
                 b["status"] = "ready"
             else:
                 b["status"] = "housing" if shelter_open(state, b) else "unsafe"
@@ -136,14 +144,21 @@ static func crew_ratio(state, b: Dictionary) -> float:
 
 
 ## What a building's listed upkeep is multiplied by today: maintenance always, wages only for the hired workers there.
-static func upkeep_mult(state, b: Dictionary) -> float:
+## `rates` and `smap` (Crisis.discount_rates and Crisis.safety_map) can be passed in by a loop over every building.
+static func upkeep_mult(state, b: Dictionary, rates: Array = [], smap = null) -> float:
     var def: Dictionary = state.def_of(b)
     var w: float = float(cfg(state).get("wage_share", 0.8))
     var crew: int = crew_of(def)
     var hired_share: float = 1.0
     if crew > 0:
         hired_share = float(int(b.get("crew_hired", crew))) / float(crew)
-    var wage_cut: float = Crisis.labour_discount(state, int(b["x"]), int(b["y"]))
+    var wage_cut: float
+    if rates.is_empty():
+        wage_cut = Crisis.labour_discount(state, int(b["x"]), int(b["y"]))
+    elif float(rates[2]) <= 0.0:
+        wage_cut = 0.0
+    else:
+        wage_cut = minf(float(rates[2]), float(rates[0]) + float(rates[1]) * float(smap.get(state.tile_key(int(b["x"]), int(b["y"])), 0.0)))
     return (1.0 - w) + w * hired_share * (1.0 - wage_cut)
 
 

@@ -97,8 +97,10 @@ static func upkeep_of(def: Dictionary, status: String, idle_factor: float, mult:
 static func current_upkeep(state) -> int:
     var idle_factor: float = float(state.data["balance"]["idle_upkeep_factor"])
     var total: int = 0
+    var rates: Array = Crisis.discount_rates(state)
+    var smap: Dictionary = {} if float(rates[2]) <= 0.0 else Crisis.safety_map(state)
     for b in state.buildings:
-        total += upkeep_of(state.def_of(b), str(b["status"]), idle_factor, People.upkeep_mult(state, b))
+        total += upkeep_of(state.def_of(b), str(b["status"]), idle_factor, People.upkeep_mult(state, b, rates, smap))
     return total
 
 

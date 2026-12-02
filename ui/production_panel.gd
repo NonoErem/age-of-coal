@@ -46,6 +46,11 @@ func _heading(text: String) -> Label:
 const ATTENTION := ["paused_missing_input", "depleted", "paused_storage_full", "damaged", "no_ammo", "no_crew", "no_supplies", "unsafe"]
 
 
+const MAX_ATTENTION_ROWS := 30
+## How bad each state is, for the order and colour of the list: 3 bad, 2 a warning, 1 stopped by you, 0 fine.
+const STATUS_RANK := {"damaged": 3, "no ammunition": 2, "no crew": 2, "dark, no coal": 2, "unprotected": 2, "paused": 2, "storage full": 2, "short crew": 2, "stopped": 1, "exhausted": 1}
+
+
 static func _needs_attention(def: Dictionary, b: Dictionary) -> bool:
     if str(def["kind"]) == "wall":
         return false   # walls mend by themselves
@@ -55,6 +60,44 @@ static func _needs_attention(def: Dictionary, b: Dictionary) -> bool:
 ## The tab badge alone, without rebuilding the panel (it is rebuilt only while it is on screen).
 func _signed_money(cents: float) -> String:
     return ("+" if cents >= 0.0 else "-") + Style.money0(int(round(absf(cents))))
+
+
+## A building's state in a word or two, for the list.
+static func status_text(def2: Dictionary, b: Dictionary) -> String:
+    match str(b["status"]):
+        "stopped":
+            return "stopped"
+        "paused_storage_full":
+            return "storage full"
+        "running":
+            if def2["kind"] == "storage":
+                return "+%d room" % int(def2["capacity"])
+            if def2["kind"] == "factory" and int(def2.get("crew", 0)) > int(b.get("crew_yours", 0)) + int(b.get("crew_hired", 0)):
+                return "short crew"
+            return "running"
+        "paused_missing_input":
+            return "paused"
+        "depleted":
+            return "exhausted"
+        "damaged":
+            return "damaged"
+        "ready":
+            return "ready"
+        "firing":
+            return "firing"
+        "no_ammo":
+            return "no ammunition"
+        "no_crew":
+            return "no crew"
+        "no_supplies":
+            return "dark, no coal"
+        "unsafe":
+            return "unprotected"
+        "lit":
+            return "lit"
+        "housing":
+            return "housing"
+    return "new"
 
 
 func count_attention() -> void:
@@ -82,6 +125,8 @@ func refresh() -> void:
             continue
         any = true
         attention_count += 1
+        if attention_count > MAX_ATTENTION_ROWS:
+            continue
         var text: String
         if status == "paused_missing_input":
             text = "%s (%d,%d): paused, missing %s" % [str(def["name"]), int(b["x"]), int(b["y"]), Style.names_text(b["missing"], res)]
@@ -118,6 +163,8 @@ func refresh() -> void:
         show.pressed.connect(func() -> void: locate.emit(bx, by))
         row.add_child(show)
         box.add_child(row)
+    if attention_count > MAX_ATTENTION_ROWS:
+        box.add_child(_label("... and %d more. The Problems button on the map rings them all." % (attention_count - MAX_ATTENTION_ROWS), 12, Style.WARN_TEXT))
     if not any:
         box.add_child(_label("Everything is running." if not state.buildings.is_empty() else "No buildings yet.", 13, Style.INK_SOFT))
 
@@ -263,74 +310,50 @@ func refresh() -> void:
     # ----- buildings -----
     box.add_child(HSeparator.new())
     box.add_child(_heading("Buildings (%d)" % state.buildings.size()))
+    # One row per kind of building (a large base has hundreds, walls and track included): how many, how they stand,
+    # and a Show button that goes through them, the ones in trouble first.
+    var groups: Dictionary = {}    # type -> {status text -> [buildings]}
+    var order: Array = []
     for b in state.buildings:
-        var def2: Dictionary = defs[b["type"]]
-        var status2: String = str(b["status"])
-        var text2: String
-        var color: Color = Style.GOOD_TEXT
-        match status2:
-            "stopped":
-                text2 = "stopped"
-                color = Style.SELECT
-            "paused_storage_full":
-                text2 = "storage full"
-                color = Style.WARN_TEXT
-            "running":
-                if def2["kind"] == "storage":
-                    text2 = "+%d room" % int(def2["capacity"])
-                    color = Style.INK_SOFT
-                elif def2["kind"] == "factory":
-                    text2 = "%d/%d batches" % [int(b["batches"]), int(def2.get("batches_per_day", 1))]
-                    if int(def2.get("crew", 0)) > int(b.get("crew_yours", 0)) + int(b.get("crew_hired", 0)):
-                        text2 += ", short crew"
-                        color = Style.WARN_TEXT
-                else:
-                    text2 = "running"
-            "paused_missing_input":
-                text2 = "paused"
-                color = Style.WARN_TEXT
-            "depleted":
-                text2 = "exhausted"
-                color = Style.INK_SOFT
-            "damaged":
-                text2 = "damaged"
-                color = Style.BAD_TEXT
-            "ready":
-                text2 = "ready"
-                color = Style.INK_SOFT
-            "firing":
-                text2 = "firing"
-            "no_ammo":
-                text2 = "no ammunition"
-                color = Style.WARN_TEXT
-            "no_crew":
-                text2 = "no crew"
-                color = Style.WARN_TEXT
-            "no_supplies":
-                text2 = "dark, no coal"
-                color = Style.WARN_TEXT
-            "unsafe":
-                text2 = "unprotected"
-                color = Style.WARN_TEXT
-            "lit":
-                text2 = "lit"
-            "housing":
-                text2 = "housing"
-            _:
-                text2 = "new"
-                color = Style.INK_SOFT
+        var tp: String = str(b["type"])
+        if not groups.has(tp):
+            groups[tp] = {}
+            order.append(tp)
+        var st: String = status_text(defs[tp], b)
+        if not groups[tp].has(st):
+            groups[tp][st] = []
+        groups[tp][st].append(b)
+    for tp in order:
+        var def2: Dictionary = defs[tp]
+        var parts: Array = []
+        var worst: int = 0
+        var listed: Array = []
+        var keys: Array = groups[tp].keys()
+        keys.sort_custom(func(a, b2) -> bool: return STATUS_RANK.get(a, 0) > STATUS_RANK.get(b2, 0))
+        for st2 in keys:
+            var n2: int = groups[tp][st2].size()
+            parts.append(("%d %s" % [n2, st2]) if groups[tp].size() > 1 or n2 > 1 else str(st2))
+            worst = maxi(worst, int(STATUS_RANK.get(st2, 0)))
+            listed.append_array(groups[tp][st2])
+        var count: int = listed.size()
+        var color: Color = Style.BAD_TEXT if worst >= 3 else (Style.WARN_TEXT if worst >= 2 else (Style.SELECT if worst == 1 else Style.INK_SOFT))
         var row2 := HBoxContainer.new()
         row2.add_theme_constant_override("separation", 6)
-        row2.add_child(Style.icon_rect(ArtLibrary.building_icon(str(b["type"]), 24), 24))
-        row2.add_child(_label(str(def2["name"]), 13, Style.INK, 118))
-        row2.add_child(_label("(%d,%d)" % [int(b["x"]), int(b["y"])], 12, Style.INK_SOFT, 46))
-        row2.add_child(_label(text2, 13, color, 96))
-        var bx2: int = int(b["x"])
-        var by2: int = int(b["y"])
+        row2.add_child(Style.icon_rect(ArtLibrary.building_icon(tp, 24), 24))
+        row2.add_child(_label(str(def2["name"]) + (" x%d" % count if count > 1 else ""), 13, Style.INK, 130))
+        var sl: Label = _label(", ".join(parts), 12, color, 0)
+        sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        row2.add_child(sl)
         var go := Button.new()
-        go.text = "Show"
+        go.text = "Show" if count == 1 else "Show next"
+        go.tooltip_text = "Centre the map on it" if count == 1 else "Centre the map on the next one (those in trouble first)"
         go.add_theme_font_size_override("font_size", 12)
-        go.pressed.connect(func() -> void: locate.emit(bx2, by2))
+        var cursor: Array = [0]
+        go.pressed.connect(func() -> void:
+            var target: Dictionary = listed[cursor[0] % listed.size()]
+            cursor[0] += 1
+            locate.emit(int(target["x"]), int(target["y"])))
         row2.add_child(go)
         box.add_child(row2)
     if state.buildings.is_empty():

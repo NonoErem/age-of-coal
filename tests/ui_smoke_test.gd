@@ -133,6 +133,47 @@ func _initialize() -> void:
     scene.production_panel.locate.emit(9, 7)
     check(scene.map_view.selected == Vector2i(9, 7) and "Paused: missing coke, limestone" in scene.inspector.detail_label.text, "'Show' selects the building on the map")
 
+    # The building list: one row per kind, with a Show button that goes through them.
+    var spots: Array = []
+    for yy in range(5, 20):
+        for xx in range(5, 30):
+            if spots.size() < 2 and s.check_placement("coke_oven", xx, yy) == "":
+                spots.append(Vector2i(xx, yy))
+    var oven_uids: Array = []
+    var cash_before: int = s.money_cents
+    s.money_cents += 100000000
+    for sp in spots:
+        var made: Dictionary = s.build("coke_oven", sp.x, sp.y)
+        if made.get("ok", false):
+            oven_uids.append(int(s.building_at(sp.x, sp.y)["uid"]))
+    scene.production_panel.refresh()
+    var oven_rows: Array = []
+    for row in scene.production_panel.box.get_children():
+        if row is HBoxContainer and not row.is_queued_for_deletion() and row.get_child_count() >= 3 and row.get_child(1) is Label and str(row.get_child(1).text).begins_with("Coke oven"):
+            oven_rows.append(row)
+    check(oven_uids.size() == 2 and oven_rows.size() == 1 and str(oven_rows[0].get_child(1).text) == "Coke oven x2", "buildings of one kind share a row in the Production list")
+    if oven_rows.size() == 1:
+        var next_b: Button = oven_rows[0].get_child(oven_rows[0].get_child_count() - 1)
+        next_b.pressed.emit()
+        var first_at: Vector2i = scene.map_view.selected
+        next_b.pressed.emit()
+        check(first_at != scene.map_view.selected and spots.has(first_at) and spots.has(scene.map_view.selected), "and its Show next button goes from one to the other")
+    for u in oven_uids:
+        s.demolish(u)
+    s.money_cents = cash_before
+    scene.refresh_all()
+
+    print("The hover")
+    var mv = scene.map_view
+    check(mv.hover_layer != null and mv.top_layer != null and mv.hover_layer.get_index() < mv.top_layer.get_index(), "the hover has its own layer over the map, under the margins and minimap")
+    var mv_src: String = FileAccess.get_file_as_string("res://game/map_view.gd")
+    var motion: String = mv_src.substr(mv_src.find("if event is InputEventMouseMotion"), 900)
+    check("hover_layer.queue_redraw()" in motion and not ("\n            queue_redraw()" in motion), "moving the mouse to another tile redraws only the hover layer, not the whole map")
+    var ev := InputEventMouseMotion.new()
+    ev.position = mv._tile_rect(15, 12).get_center()
+    mv._gui_input(ev)
+    check(mv.hover == Vector2i(15, 12), "(the hover follows the mouse)")
+
     print("The bigger map")
     var cells: Vector2i = scene.map_view.map_size_tiles()
     check(cells == Vector2i(44, 28), "the screen shows the 44 x 28 map")

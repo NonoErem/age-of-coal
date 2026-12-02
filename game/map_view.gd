@@ -5,6 +5,7 @@ extends Control
 ## green if it fits and red if not. The tile size follows the window size.
 
 const Style = preload("res://ui/style.gd")
+const MapLayer = preload("res://game/map_layer.gd")
 const ArtLibrary = preload("res://game/art_library.gd")
 const Survey = preload("res://sim/survey.gd")
 const Crisis = preload("res://sim/crisis.gd")
@@ -30,6 +31,8 @@ const DRAG_START := 6.0   # how far the mouse must move with the right button do
 var state
 var selected: Vector2i = Vector2i(-1, -1)
 var hover: Vector2i = Vector2i(-1, -1)
+var hover_layer: Control   # the hover alone: moving the mouse redraws only this
+var top_layer: Control     # coordinate margins and minimap, above the hover
 var tool_id: String = ""
 var survey_level: int = 0                 # 0 = not surveying
 var show_cover: bool = false              # draw the reach of every defense
@@ -60,6 +63,12 @@ func setup(p_state) -> void:
     size_flags_horizontal = Control.SIZE_EXPAND_FILL
     size_flags_vertical = Control.SIZE_EXPAND_FILL
     texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+    hover_layer = MapLayer.new()
+    hover_layer.setup(self, "_draw_hover_layer")
+    add_child(hover_layer)
+    top_layer = MapLayer.new()
+    top_layer.setup(self, "_draw_top_layer")
+    add_child(top_layer)
     clip_contents = true
     _add_zoom_buttons()
     queue_redraw()
@@ -136,7 +145,7 @@ func _notification(what: int) -> void:
         queue_redraw()
     elif what == NOTIFICATION_MOUSE_EXIT:
         hover = Vector2i(-1, -1)
-        queue_redraw()
+        hover_layer.queue_redraw()
 
 
 func map_size_tiles() -> Vector2i:
@@ -282,7 +291,7 @@ func _gui_input(event: InputEvent) -> void:
         var t: Vector2i = tile_at(event.position)
         if t != hover:
             hover = t
-            queue_redraw()
+            hover_layer.queue_redraw()
             # Dragging with the track tool lays a line of track.
             if tool_id != "" and ["track", "wall"].has(str(state.data["buildings"][tool_id]["kind"])) and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0 and t.x >= 0 and not minimap_rect().has_point(event.position):
                 tile_clicked.emit(t.x, t.y)
@@ -446,57 +455,64 @@ func _draw() -> void:
 
     if selected.x >= 0:
         draw_rect(_tile_rect(selected.x, selected.y), Style.SELECT, false, 3.0)
-    if hover.x >= 0:
-        _draw_hover(font)
+    # The hover, the margins and the minimap are drawn by the layers above (see map_layer.gd); they follow the map.
+    hover_layer.queue_redraw()
+    top_layer.queue_redraw()
+
+
+## The coordinate margins (on top, so a scrolled map never shows through them) and the minimap. Drawn on `ci`, the top layer.
+func _draw_top_layer(ci: CanvasItem) -> void:
+    var font: Font = get_theme_default_font()
+    var vis: Rect2i = visible_range()
 
     # The margins with the coordinates sit on top, so a scrolled map never shows through them.
-    draw_rect(Rect2(0, 0, size.x, LABEL), Style.PAPER_LIGHT)
-    draw_rect(Rect2(0, 0, LABEL, size.y), Style.PAPER_LIGHT)
+    ci.draw_rect(Rect2(0, 0, size.x, LABEL), Style.PAPER_LIGHT)
+    ci.draw_rect(Rect2(0, 0, LABEL, size.y), Style.PAPER_LIGHT)
     var step: int = 1 if tile >= 20 else 2
     for x in range(vis.position.x, vis.end.x):
         if x % step == 0:
-            draw_string(font, Vector2(origin.x + x * tile, LABEL - 4), str(x), HORIZONTAL_ALIGNMENT_CENTER, tile, 10, Style.INK_SOFT)
+            ci.draw_string(font, Vector2(origin.x + x * tile, LABEL - 4), str(x), HORIZONTAL_ALIGNMENT_CENTER, tile, 10, Style.INK_SOFT)
     for y in range(vis.position.y, vis.end.y):
         if y % step == 0:
-            draw_string(font, Vector2(0, origin.y + y * tile + tile * 0.66), str(y), HORIZONTAL_ALIGNMENT_RIGHT, LABEL - 3, 10, Style.INK_SOFT)
+            ci.draw_string(font, Vector2(0, origin.y + y * tile + tile * 0.66), str(y), HORIZONTAL_ALIGNMENT_RIGHT, LABEL - 3, 10, Style.INK_SOFT)
 
-    _draw_minimap()
+    _draw_minimap(ci)
 
 
 ## A small overview of the whole map, shown when the map does not fit on screen. Click or drag on it to move.
-func _draw_minimap() -> void:
+func _draw_minimap(ci: CanvasItem) -> void:
     var r: Rect2 = minimap_rect()
     if r.size == Vector2.ZERO:
         return
     var cells: Vector2i = map_size_tiles()
     var k: float = r.size.x / float(cells.x)
-    draw_rect(r.grow(3), Color(Style.PAPER, 0.94))
-    draw_rect(r.grow(3), Style.INK, false, 1.5)
+    ci.draw_rect(r.grow(3), Color(Style.PAPER, 0.94))
+    ci.draw_rect(r.grow(3), Style.INK, false, 1.5)
     _ensure_land()
-    draw_texture_rect(land_tex, r, false)
+    ci.draw_texture_rect(land_tex, r, false)
     var river_pts := PackedVector2Array()
     for p in land["river"]:
         river_pts.append(r.position + p * k)
-    draw_polyline(river_pts, Color("5f8796"), 2.0, true)
+    ci.draw_polyline(river_pts, Color("5f8796"), 2.0, true)
     for road in land["roads"]:
         var road_pts := PackedVector2Array()
         for p in road:
             road_pts.append(r.position + p * k)
-        draw_polyline(road_pts, Color("8a7350"), 1.0, true)
+        ci.draw_polyline(road_pts, Color("8a7350"), 1.0, true)
     for id in state.revealed_deposit_ids():
         var d: Dictionary = state.data["map"]["deposits"][id]
         var col: Color = Color.html(str(state.data["resources"][d["resource"]]["color"]))
         if int(state.deposits[id]["remaining"]) <= 0:
             col.a = 0.3
-        draw_rect(Rect2(r.position + Vector2(float(d["x"]), float(d["y"])) * k, Vector2(k, k)).grow(0.5), col)
+        ci.draw_rect(Rect2(r.position + Vector2(float(d["x"]), float(d["y"])) * k, Vector2(k, k)).grow(0.5), col)
     for b in state.buildings:
-        draw_rect(Rect2(r.position + Vector2(float(b["x"]), float(b["y"])) * k, Vector2(k, k)).grow(1.0), Style.INK)
+        ci.draw_rect(Rect2(r.position + Vector2(float(b["x"]), float(b["y"])) * k, Vector2(k, k)).grow(1.0), Style.INK)
     for a in state.aliens:
-        draw_rect(Rect2(r.position + Vector2(float(a["x"]), float(a["y"])) * k, Vector2(k, k)).grow(1.0), Style.BAD)
+        ci.draw_rect(Rect2(r.position + Vector2(float(a["x"]), float(a["y"])) * k, Vector2(k, k)).grow(1.0), Style.BAD)
     var view_tiles_origin: Vector2 = (Vector2(LABEL, LABEL) - origin) / float(tile)
     var view_tiles: Vector2 = view_size() / float(tile)
     var vr := Rect2(r.position + view_tiles_origin * k, view_tiles * k)
-    draw_rect(vr.intersection(r), Style.SELECT, false, 1.5)
+    ci.draw_rect(vr.intersection(r), Style.SELECT, false, 1.5)
 
 
 ## The land is made on first use (a quarter of a second) and kept.
@@ -1033,11 +1049,11 @@ func _draw_cover() -> void:
         var q: Array = e[0]
         var warm: bool = e[1] == "light"
         _range_box(q[0], q[1], q[2], Color(0, 0, 0, 0), Color(Style.WARN, 0.6) if warm else Color(Style.SELECT, 0.6))
-    if tool_id != "" and hover.x >= 0 and (str(defs[tool_id]["kind"]) == "defense" or str(defs[tool_id]["kind"]) == "light"):
-        _range_box(hover.x, hover.y, int(defs[tool_id]["range"]), Color(Style.GOOD, 0.12), Style.GOOD)
 
 
-func _range_box(x: int, y: int, rr: int, fill: Color, line: Color) -> void:
+func _range_box(x: int, y: int, rr: int, fill: Color, line: Color, ci: CanvasItem = null) -> void:
+    if ci == null:
+        ci = self
     var cells: Vector2i = map_size_tiles()
     var x0: int = maxi(0, x - rr)
     var y0: int = maxi(0, y - rr)
@@ -1046,11 +1062,21 @@ func _range_box(x: int, y: int, rr: int, fill: Color, line: Color) -> void:
     var tl: Rect2 = _tile_rect(x0, y0)
     var box := Rect2(tl.position, Vector2((x1 - x0 + 1) * tile, (y1 - y0 + 1) * tile))
     if fill.a > 0.0:
-        draw_rect(box, fill)
-    draw_rect(box, line, false, 2.0)
+        ci.draw_rect(box, fill)
+    ci.draw_rect(box, line, false, 2.0)
 
 
-func _draw_hover(font: Font) -> void:
+## The hover, on its own layer `ci`: the tile outline, the ghost of the building to place with its reach, or the area of a survey.
+func _draw_hover_layer(ci: CanvasItem) -> void:
+    if hover.x < 0:
+        return
+    var defs: Dictionary = state.data["buildings"]
+    if tool_id != "" and survey_level <= 0 and (str(defs[tool_id]["kind"]) == "defense" or str(defs[tool_id]["kind"]) == "light"):
+        _range_box(hover.x, hover.y, int(defs[tool_id]["range"]), Color(Style.GOOD, 0.12), Style.GOOD, ci)
+    _draw_hover(ci, get_theme_default_font())
+
+
+func _draw_hover(ci: CanvasItem, font: Font) -> void:
     var hr: Rect2 = _tile_rect(hover.x, hover.y)
     if survey_level > 0:
         var a: Rect2i = Survey.area(state, hover.x, hover.y)
@@ -1058,22 +1084,22 @@ func _draw_hover(font: Font) -> void:
         var area_rect := Rect2(top_left.position, Vector2(a.size.x * tile, a.size.y * tile))
         var useful: bool = Survey.check(state, hover.x, hover.y, survey_level) == ""
         var tint: Color = Style.SELECT if useful else Style.BAD
-        draw_rect(area_rect, Color(tint, 0.14))
-        draw_rect(area_rect, tint, false, 3.0)
-        draw_rect(hr, tint, false, 2.0)
+        ci.draw_rect(area_rect, Color(tint, 0.14))
+        ci.draw_rect(area_rect, tint, false, 3.0)
+        ci.draw_rect(hr, tint, false, 2.0)
         return
     if tool_id == "":
-        draw_rect(hr, Style.INK_SOFT, false, 1.5)
+        ci.draw_rect(hr, Style.INK_SOFT, false, 1.5)
         return
     var ok: bool = state.check_placement(tool_id, hover.x, hover.y) == ""
     var tint: Color = Style.GOOD if ok else Style.BAD
-    draw_rect(hr, Color(tint, 0.22))
+    ci.draw_rect(hr, Color(tint, 0.22))
     var tex: Texture2D = ArtLibrary.building(tool_id)
     if tex != null:
-        draw_texture_rect(tex, hr.grow(-2), false, Color(1, 1, 1, 0.78))
+        ci.draw_texture_rect(tex, hr.grow(-2), false, Color(1, 1, 1, 0.78))
     else:
-        draw_string(font, Vector2(hr.position.x, hr.position.y + hr.size.y * 0.66), str(state.data["buildings"][tool_id].get("symbol", "?")), HORIZONTAL_ALIGNMENT_CENTER, hr.size.x, maxi(11, int(tile * 0.4)), Style.INK)
-    draw_rect(hr, tint, false, 3.0)
+        ci.draw_string(font, Vector2(hr.position.x, hr.position.y + hr.size.y * 0.66), str(state.data["buildings"][tool_id].get("symbol", "?")), HORIZONTAL_ALIGNMENT_CENTER, hr.size.x, maxi(11, int(tile * 0.4)), Style.INK)
+    ci.draw_rect(hr, tint, false, 3.0)
 
 
 static func _status_color(status: String) -> Color:

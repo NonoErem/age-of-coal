@@ -94,6 +94,13 @@ func _initialize() -> void:
         await process_frame
     print("20 frames without: " + ms(st))
     st = t0()
+    for i in 20:
+        var ev := InputEventMouseMotion.new()
+        ev.position = scene.map_view._tile_rect(5 + i, 6).get_center()
+        scene.map_view._gui_input(ev)
+        await process_frame
+    print("20 frames with the mouse moving to a new tile each (only the hover layer redraws): " + ms(st))
+    st = t0()
     for i in 10:
         scene.select_tile(10 + i, 10)
     print("select_tile x10: " + ms(st))

@@ -564,6 +564,12 @@ There is no end. Everything grows with "crisis years" since the landing, until t
 - The interface has its own light, a desk lamp (`ui/desk_lamp.gd`): a wide warm beam slants down from above the screen and swings slowly (28 s there and back, about 35 degrees each way) across every panel; the interface out of the beam is dimmed 20%. The map is a hole in it and is untouched. Menu: "Desk lamp (animated)".
 - "Show fps and lag spikes" (menu, off by default; `ui/perf_meter.gd`): a small readout top left with frames a second, the worst frame of the last 10 s, and the number of spikes (a frame of 40 ms or more and 2.5x the usual) with the last one.
 
+## Lag spikes on a large base (found with "Show fps and lag spikes")
+- Moving the mouse redrew the whole map each time it crossed into another tile (about 20 ms of script on a 380-building base). The hover now has its own thin layer (`game/map_layer.gd`), with the coordinate margins and minimap on a layer above it, so the mouse redraws only an outline.
+- The Production tab listed every building as its own row (walls and track included: thousands of controls, rebuilt on every click while the tab was open). It now has one row per kind of building, with a count, how they stand (worst first) and a "Show next" button that goes through them; "Needs attention" shows 30 rows at most.
+- Staffing and upkeep looked up each building's safety one by one; they now take the safety map and the labour rates once per pass (a build costs about half what it did). The top bar works out the upkeep once instead of twice.
+- `tools/perf_probe.gd` times these on a late-game base (needs xvfb).
+
 ## Not built yet
 
 - Sound: real recordings could replace the made-up sounds one by one, same names.

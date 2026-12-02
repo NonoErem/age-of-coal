@@ -101,14 +101,14 @@ func refresh(running: bool, speed: int) -> void:
     day_label.text = "Day %d" % state.day
     money_label.text = Style.money(state.money_cents)
     money_label.add_theme_color_override("font_color", Style.BAD_TEXT if state.money_cents < 0 else Style.INK)
-    upkeep_label.text = "Upkeep %s/day" % Style.money0(Production.current_upkeep(state))
+    var now: int = Production.current_upkeep(state)
+    upkeep_label.text = "Upkeep %s/day" % Style.money0(now)
     upkeep_label.tooltip_text = "What your buildings cost every day in their current state: upkeep of the machines, and wages of the hired workers"
     if Crisis.landed(state) and not state.buildings.is_empty():
         var full: int = 0
         var idle_f: float = float(state.data["balance"]["idle_upkeep_factor"])
         for ub in state.buildings:
             full += Production.upkeep_of(state.def_of(ub), str(ub["status"]), idle_f)
-        var now: int = Production.current_upkeep(state)
         if full > now:
             upkeep_label.tooltip_text += "\nYour people work for food, and hired hands for less where your defenses keep them safe: %s a day saved (%d%%)" % [Style.money0(full - now), int(round(100.0 * float(full - now) / float(full)))]
     var pt: Dictionary = People.totals(state)
