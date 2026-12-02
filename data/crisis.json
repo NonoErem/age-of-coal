@@ -41,9 +41,9 @@
     "max_extra_fee": 0.09,
     "depth_loss_per_year": 0.4,
     "min_depth_mult": 0.25,
-    "trade_cap_start": 300,
+    "trade_cap_start": 900,
     "trade_cap_halving_days": 180,
-    "trade_cap_min": 5,
+    "trade_cap_min": 15,
     "contract_loss_per_year": 0.6,
     "min_contract_mult": 0.1
   },

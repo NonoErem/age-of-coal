@@ -8,8 +8,8 @@
   },
   "build_materials": true,
   "shipping": {
-    "base_cap": 60,
-    "station_bonus": 25,
+    "base_cap": 180,
+    "station_bonus": 75,
     "max_stations": 4
   },
   "tools": {

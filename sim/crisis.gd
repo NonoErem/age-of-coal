@@ -12,7 +12,7 @@ extends RefCounted
 ##   spread  + warning_spread once announced, + spread_per_year * years (capped)
 ##   fee     + fee_per_year * years (capped)
 ##   depth   x max(min_depth_mult, 1 - depth_loss_per_year * years)
-##   shipping limit: from the landing, at most trade_cap_start units of each good a day, halving every
+##   shipping limit: from the landing, at most trade_cap_start units a day (all goods together), halving every
 ##           trade_cap_halving_days, never below trade_cap_min.
 ##   contract offers arrive less often: x max(min_contract_mult, 1 - contract_loss_per_year * years)
 ##   prices wander panic_volatility times more from the announcement on.
@@ -181,7 +181,7 @@ static func depth_mult(state, day: int = -1) -> float:
     return maxf(float(a["min_depth_mult"]), 1.0 - float(a["depth_loss_per_year"]) * years(state, day))
 
 
-## Units of each good the market lets you trade per day, -1 = no limit.
+## Units the market lets you trade per day, all goods together, -1 = no limit.
 ## From the first day shipping is limited to the base allowance plus what open railways add (see rails.gd).
 ## After the landing the whole allowance halves every `trade_cap_halving_days`, never below `trade_cap_min`.
 ## (A base of -1 means no limit before the landing, then `trade_cap_start`: the old rules, kept for sandbox games and tests.)

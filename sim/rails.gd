@@ -4,7 +4,7 @@ extends RefCounted
 ## Shipping is limited from the first day, and a railway is the only way to raise the limit.
 ## A gate (a railhead in map.json) is a fixed point on the map edge. Track on the tiles next to it, joined edge to edge,
 ## makes a line. A line that passes beside (within one tile of) one of your warehouses is *open*: it adds the gate's bonus
-## to the number of units of each good you may ship a day, and every further warehouse on the same line adds a little more.
+## to the number of units you may ship a day (all goods together), and every further warehouse on the same line adds a little more.
 ## Track is a building (kind "track"): it costs rails, has little health, and the creatures cut it like anything else.
 ## A damaged or destroyed tile breaks the line until it is repaired or laid again.
 
@@ -107,7 +107,7 @@ static func all_status(state) -> Array:
     return out
 
 
-## Units of each good a day that open lines add to the shipping limit.
+## Units a day that open lines add to the shipping limit.
 static func shipping_bonus(state) -> int:
     var total: int = 0
     for s in all_status(state):

@@ -763,7 +763,7 @@ func _log_crisis() -> void:
             "phase":
                 var ph: Dictionary = Crisis.phase(state)
                 if str(n["phase"]) == "collapse":
-                    _paper("collapse", "PARIS HAS FALLEN", "The world market is nearly gone. Shipping is now limited to %d units of each good a day, and what is on offer is dear. Trade is not coming back.\n\nHold on to what you can make yourself: your own mines, factories, munitions and food." % Crisis.trade_cap(state))
+                    _paper("collapse", "PARIS HAS FALLEN", "The world market is nearly gone. Shipping is now limited to %d units a day in all, whatever the goods, and what is on offer is dear. Trade is not coming back.\n\nHold on to what you can make yourself: your own mines, factories, munitions and food." % Crisis.trade_cap(state))
                 if str(n["phase"]) != "warning" and str(n["phase"]) != "invasion":
                     log_message("%s: %s" % [str(ph.get("name", "")), str(ph.get("text", ""))], "bad")
             "sighting":

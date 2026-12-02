@@ -81,7 +81,7 @@ func threat_text() -> String:
         var left: int = Crisis.landing_day(state) - state.day
         return "Landings expected in %d day%s" % [left, "" if left == 1 else "s"]
     var n: int = state.aliens.size()
-    return "%d creature%s on the map. Shipping %d/day per good" % [n, "" if n == 1 else "s", state.market.trade_cap]
+    return "%d creature%s on the map. Shipping: %d of %d units left today" % [n, "" if n == 1 else "s", state.market.trade_room(), state.market.trade_cap]
 
 
 func _draw_strip() -> void:

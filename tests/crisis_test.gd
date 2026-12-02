@@ -113,7 +113,7 @@ func _init() -> void:
     check(not r1["ok"] and r1["reason"] == "market_limit" and int(r1["room"]) == cap, "buying past the limit is refused, with what is left")
     check(sl.buy("coal", cap)["ok"] and sl.market.trade_room("coal") == 0, "up to the limit is fine, then the day is used up")
     check(not sl.sell("coal", 1)["ok"], "selling counts against the same limit")
-    check(sl.market.trade_room("iron_ore") == cap, "each good has its own limit")
+    check(sl.market.trade_room("iron_ore") == 0 and not sl.buy("iron_ore", 1)["ok"], "the allowance is one for all goods: another good is stopped too")
     sl.advance_day()
     check(sl.market.trade_room("coal") == sl.market.trade_cap, "the limit resets the next day")
     sl.inventory["coal"] = 0

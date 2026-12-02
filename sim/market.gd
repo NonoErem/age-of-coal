@@ -25,7 +25,7 @@ var crisis_depth: float = 1.0      # the invasion thins every market
 var extra_spread: float = 0.0      # added to the normal spread during the crisis
 var extra_fee: float = 0.0
 var volatility_mult: float = 1.0   # panic: prices wander more once the crisis is announced
-var trade_cap: int = -1            # units of each good you may trade per day; -1 = no limit
+var trade_cap: int = -1            # units you may trade per day, all goods together; -1 = no limit
 var presence: Dictionary = {}      # smoothed units per day the company puts into this market
 var volume_today: Dictionary = {}  # units bought or sold on the market since the last day change
 
@@ -57,11 +57,20 @@ func fee() -> float:
     return float(_balance["fee"]) + extra_fee
 
 
-## Units of this good you can still trade today (-1 = no limit).
-func trade_room(id: String) -> int:
+## Units traded today, all goods together (buying and selling both count).
+func trade_used() -> int:
+    var total: float = 0.0
+    for id in volume_today:
+        total += float(volume_today[id])
+    return int(round(total))
+
+
+## Units you can still trade today (-1 = no limit). The allowance is one for all goods, so this is the same whichever good you ask
+## about; `id` is kept so callers can say what they are trading.
+func trade_room(_id: String = "") -> int:
     if trade_cap < 0:
         return -1
-    return maxi(0, trade_cap - int(round(float(volume_today[id]))))
+    return maxi(0, trade_cap - trade_used())
 
 
 ## Units per day the whole market trades (everyone, not just you).

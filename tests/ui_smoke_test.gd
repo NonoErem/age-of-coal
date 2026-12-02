@@ -508,6 +508,7 @@ func _initialize() -> void:
     scene.market_panel.select_resource("coal")
     scene.refresh_all()
     check("Shipping:" in scene.market_panel.detail_event.text, "the Market tab shows the shipping limit")
+    check("in all" in scene.market_panel.detail_event.text and "of each good" not in scene.market_panel.detail_event.text, "and says it is one limit for all goods")
     var oven: Dictionary = s.building_at(20, 12)
     oven["health"] = 60
     oven["status"] = "damaged"

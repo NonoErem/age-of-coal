@@ -385,7 +385,7 @@ func missing_of(need: Dictionary) -> Dictionary:
     return out
 
 
-## The units of every good on the market's side of the shipping limit that railways add (see rails.gd).
+## The units a day that railways add to the shipping limit (see rails.gd).
 func shipping_bonus() -> int:
     return Rails.shipping_bonus(self)
 

@@ -4,9 +4,9 @@
   "height": 28,
   "start_view": [14, 9],
   "railheads": [
-    {"id": "west_gate",  "name": "West gate",  "x": 2,  "y": 12, "bonus": 90},
-    {"id": "north_gate", "name": "North gate", "x": 20, "y": 2,  "bonus": 120},
-    {"id": "east_gate",  "name": "East gate",  "x": 41, "y": 14, "bonus": 200}
+    {"id": "west_gate",  "name": "West gate",  "x": 2,  "y": 12, "bonus": 270},
+    {"id": "north_gate", "name": "North gate", "x": 20, "y": 2,  "bonus": 360},
+    {"id": "east_gate",  "name": "East gate",  "x": 41, "y": 14, "bonus": 600}
   ],
   "survey": {"radius": 3, "levels": {"1": {"name": "Shallow survey", "cost": 120000}, "2": {"name": "Deep survey", "cost": 350000}}},
   "deposits": [

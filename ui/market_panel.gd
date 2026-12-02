@@ -211,7 +211,7 @@ func refresh() -> void:
         lines.append(cl + ".")
     if m.trade_cap >= 0:
         var bonus: int = state.shipping_bonus()
-        lines.append("Shipping: %d units of each good a day, %d left today. %s" % [m.trade_cap, m.trade_room(id2), ("Railways add %d." % bonus) if bonus > 0 else "Only an open railway line raises it."])
+        lines.append("Shipping: %d units a day in all, whatever the goods, and %d left today. %s" % [m.trade_cap, m.trade_room(), ("Railways add %d." % bonus) if bonus > 0 else "Only an open railway line raises it."])
     detail_event.visible = not lines.is_empty()
     detail_event.text = "\n".join(lines)
     big_chart.set_data(state.history.get(id2, []), m.base_price(id2))

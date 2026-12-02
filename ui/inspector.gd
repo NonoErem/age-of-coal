@@ -270,7 +270,7 @@ func refresh() -> void:
         var st: Dictionary = Rails.status_of(state, gate)
         title_label.text = "%s at (%d, %d)" % [str(gate["name"]), x, y]
         lines.append("A railhead on the edge of the map. Nothing is built on it: lay track from the tile next to it.")
-        lines.append("Open line worth +%d units a day of each good; each extra warehouse on the line adds %d (up to %d warehouses)." % [int(gate["bonus"]), int(Rails.cfg(state).get("station_bonus", 0)), int(Rails.cfg(state).get("max_stations", 1))])
+        lines.append("Open line worth +%d units a day of shipping, all goods together; each extra warehouse on the line adds %d (up to %d warehouses)." % [int(gate["bonus"]), int(Rails.cfg(state).get("station_bonus", 0)), int(Rails.cfg(state).get("max_stations", 1))])
         if bool(st["open"]):
             lines.append("Open: %d tiles, %d warehouse%s on it, +%d a day." % [int(st["tiles"]), int(st["stations"]), "" if int(st["stations"]) == 1 else "s", int(st["bonus"])])
             detail_label.add_theme_color_override("font_color", Style.GOOD_TEXT)

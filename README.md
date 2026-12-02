@@ -165,13 +165,14 @@ To regenerate the screenshots: `xvfb-run -a godot --path . --rendering-driver op
 - **Wall** (group *Defenses*): $250 or 20 limestone and 1 steel, never dearer, no crew, **no upkeep**, 300 health, cannot be stopped. Click and drag to build a line.
   Creatures do not target walls: they walk round them (never slipping between two walls that touch at a corner).
   When there is no way round, they break into the wall closest to what they are after. A wall mends 10 health a day (`mend_per_day`) on every day nothing hits it, for free; a destroyed wall is gone.
-- **Shipping is limited from day one**: 60 units of each good a day (`balance.shipping.base_cap`). After the landing the allowance halves every 180 days, never below 5.
+- **Shipping is limited from day one**: 180 units a day in all, whatever the goods (`balance.shipping.base_cap`), shared by everything you buy and sell by hand, by standing order or by rule.
+  After the landing the allowance halves every 180 days, never below 15.
   Only railways raise it, and the raise is cut by the same decay.
 - **Railways.** *Track* is a building (group *Rail*): $300 or one rail a tile, no growth in price, 40 health, $0.50 a day, cannot be stopped. Click, or hold the button and drag, to lay a line.
-  Three fixed gates sit on the edge of the map (`railheads` in map.json): west (0, 10) worth +90 a day, north (18, 0) +120, east (39, 12) +200. A gate cannot be built on.
+  Three fixed gates sit on the edge of the map (`railheads` in map.json): west (2, 12) worth +270 a day, north (20, 2) +360, east (41, 14) +600. A gate cannot be built on.
   A line is intact track joined edge to edge to a gate. It is *open* when a warehouse stands next to it (within one tile, diagonals count): the gate's bonus is added to the shipping limit,
-  and each further warehouse on the line adds 25 (up to 4). Damaged or missing tiles break the line; repair or relay them. Cut-off track is drawn grey, joined track black.
-- Sam's checks (`tests/rails_test.gd`, 81 checks): both prices, goods never rising, refusals, refunds, both repairs, the 60 a day limit and its decay,
+  and each further warehouse on the line adds 75 (up to 4). Damaged or missing tiles break the line; repair or relay them. Cut-off track is drawn grey, joined track black.
+- Sam's checks (`tests/rails_test.gd`, 81 checks): both prices, goods never rising, refusals, refunds, both repairs, the 180 a day limit, shared by all goods, and its decay,
   lines opening, extending, breaking and healing, a tenth of a tool a day for your people only, no tool debt, data validation, and saves (version 12).
   `tests/walls_test.gd` (28 checks): wall prices and upkeep, creatures going round, through gaps, breaking in, mending, the stock ledger and the worker counts.
 
@@ -504,7 +505,7 @@ There is no end. Everything grows with "crisis years" since the landing, until t
 - **The crash.** Each price is multiplied by `1 - (5% + 35% a year) x crash_weight` (limits 0.4 to 2.5). Civilian goods fall hardest
   (rails 1.4, machinery 1.3), war goods hold (steel 0.4, coal 0.5) and munitions (weight -1.2) get dearer.
 - **The world market closes.** From the landing:
-  - you may trade at most 300 units of each good a day, halving every 180 days, never below 5. Buying and selling count together. Rules and standing orders are clipped to it and say so;
+  - you may trade at most 900 units a day in all, whatever the goods, halving every 180 days, never below 15. Buying and selling count together. Rules and standing orders are clipped to it and say so;
   - the spread widens (+10% a year, at most +30%) and the fee rises (+3% a year, at most +9%);
   - markets thin out (depth -40% a year, down to 25%);
   - contract offers arrive less often (-60% a year, never below 10%).
@@ -584,3 +585,10 @@ The map is 44 x 28: the old 40 x 24 ground with 2 tiles of open country all roun
 deposits and nothing can be built on it ("border" in `check_placement`). Creatures come in at the very edge of the map and cross it. It is drawn
 with a dusty tint and a dashed fence along the edge of the ground you can build on. The gates stand on that fence, and their rails and the roads carry on out to the map's edge.
 Walls can no longer close against the map edge: creatures walk round through the open country.
+
+## One shipping allowance
+
+The daily shipping limit used to apply to each good on its own (60 units of coal and 60 of iron ore and so on), so ten goods could ship ten times as much.
+It is now a single total: every unit bought or sold, of any good, uses the same allowance (`Market.trade_used`, `trade_room`). The numbers were multiplied
+by 3 to keep a typical trader about where they were: base 180, gates +270 / +360 / +600, extra warehouse +75, 900 at the landing, minimum 15.
+Price impact is still worked out good by good (`volume_today`). Dear goods now ship better than cheap ones for the same allowance.
