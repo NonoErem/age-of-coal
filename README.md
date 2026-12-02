@@ -558,6 +558,11 @@ There is no end. Everything grows with "crisis years" since the landing, until t
 - Order of a day: crews are filled, production, upkeep, rivals, market, then the new day: standing orders and rules (at dawn, against the new day's shipping allowance, which they share with your hand trades), crisis (searchlights burn, defenses fire, creatures move and attack, new ones land), your people (food spoils, they eat, the hungry and homeless leave, newcomers arrive), crews for tomorrow, events, contracts.
 - Saves: version 11 (older saves are refused, as before).
 
+## Light layers and the desk lamp
+- The searchlight beams are their own layer (`ui/sweep.gd`) and redraw every frame, so they turn smoothly; the other night lights redraw 15 times a second, the fires 30.
+- Every light layer is clipped to the map (`ui/map_clip.gd`), so nothing glows over the panels. A creature caught in a beam is simply drawn brighter, with no ring.
+- The interface has its own light, a desk lamp (`ui/desk_lamp.gd`): a warm pool up on the right that sways a little, with the far corners slightly dimmed. The map is a hole in it and is untouched. Menu: "Desk lamp (animated)".
+
 ## Not built yet
 
 - Sound: real recordings could replace the made-up sounds one by one, same names.
