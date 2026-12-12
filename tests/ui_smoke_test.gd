@@ -497,6 +497,9 @@ func _initialize() -> void:
     # Its level can be changed in place.
     var card_box: SpinBox = _find_spin(rp.list_box)
     check(card_box != null and int(card_box.value) == 100, "the card shows the level in a box")
+    await process_frame
+    var card: Control = rp.list_box.get_child(0)
+    check(card.size.y < 110.0, "the card stays compact (%d px high)" % int(card.size.y))
     card_box.get_line_edit().text = "140"
     card_box.get_line_edit().text_changed.emit("140")
     card_box.get_line_edit().text_submitted.emit("140")

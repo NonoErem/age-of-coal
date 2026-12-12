@@ -285,7 +285,9 @@ func _card(r: Dictionary) -> Control:
     # The level can be changed in place: "Keep at least [100] coal", then Set (or Enter).
     var level: int = int(r["level"])
     var tint: Color = Style.INK_SOFT if paused else Style.INK
-    head.add_child(_label("Keep at least" if keep else "Sell what is over", 14, tint))
+    var what: Label = _label("Keep at least" if keep else "Sell what is over", 14, tint)
+    what.autowrap_mode = TextServer.AUTOWRAP_OFF
+    head.add_child(what)
     var lv := SpinBox.new()
     lv.min_value = 1 if keep else 0
     lv.max_value = int(Rules.settings(state)["max_level"])
@@ -294,6 +296,9 @@ func _card(r: Dictionary) -> Control:
     lv.tooltip_text = "Change the level, then Set or Enter. What the rule has done so far is kept."
     head.add_child(lv)
     var title: Label = _label(_res_name(res_id) + (" (paused)" if paused else ""), 14, tint)
+    title.autowrap_mode = TextServer.AUTOWRAP_OFF
+    title.clip_text = true
+    title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
     title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     head.add_child(title)
     var set_b := Button.new()

@@ -352,7 +352,7 @@ func run(scene: Control, name: String) -> void:
             scene.rules_panel.kind_pick.select(1)
             scene.rules_panel.res_pick.select(scene.rules_panel.resource_ids.find("copper_ore"))
             scene.refresh_all()
-        "play", "log_detached", "market_trade", "production", "contracts", "menu", "news", "newsmarket", "orders", "companies", "rivalmarket":
+        "play", "log_detached", "market_trade", "rules_view", "production", "contracts", "menu", "news", "newsmarket", "orders", "companies", "rivalmarket":
             s.money_cents = 6000000
             var coal: Vector2i = _find(s, "coal", 1.0)
             var iron: Vector2i = _find(s, "iron_ore", 1.0)
@@ -385,6 +385,12 @@ func run(scene: Control, name: String) -> void:
             scene.select_tile(11, 9)
             scene.market_panel.select_resource("coal")
             scene.refresh_all()
+            if name == "rules_view":
+                s.add_rule("coal", "keep", 100)
+                s.add_rule("iron_ore", "sell_above", 40)
+                scene.tabs.current_tab = 3
+                scene.automation_panel.show_rules()
+                scene.refresh_all()
             if name == "market_trade":
                 s.inventory["coal"] = 60
                 scene.refresh_all()
