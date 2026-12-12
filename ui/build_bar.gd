@@ -3,6 +3,7 @@ extends HFlowContainer
 ## Press the same button again, right-click, or Esc to stop placing.
 
 const Style = preload("res://ui/style.gd")
+const Tips = preload("res://ui/tips.gd")
 const ArtLibrary = preload("res://game/art_library.gd")
 const Survey = preload("res://sim/survey.gd")
 const Crisis = preload("res://sim/crisis.gd")
@@ -153,7 +154,7 @@ func _refresh_surveys() -> void:
         var cost: int = Survey.cost(state, level)
         b.text = "%s\n%s" % [Survey.level_name(state, level), Style.money0(cost)]
         var deepest: String = "ore just under the surface" if level == 1 else "ore at every depth, the deepest and richest too"
-        b.tooltip_text = "%s\nCost %s, paid even if nothing is found.\nClick the map to survey a %d by %d area around that tile: it reveals %s.\nRevealed deposits work like any other: pay for the land, build a mine." % [Survey.level_name(state, level), Style.money0(cost), side, side, deepest]
+        Tips.set_tip(b, "%s: %s\nReveals the deposits in a %d by %d area around the tile you click" % [Survey.level_name(state, level), Style.money0(cost), side, side], "%s\nCost %s, paid even if nothing is found.\nClick the map to survey a %d by %d area around that tile: it reveals %s.\nRevealed deposits work like any other: pay for the land, build a mine." % [Survey.level_name(state, level), Style.money0(cost), side, side, deepest])
         var col: Color = Style.INK if cost <= state.money_cents else Style.BAD_TEXT
         for k in ["font_color", "font_hover_color", "font_pressed_color"]:
             b.add_theme_color_override(k, col)
@@ -188,6 +189,7 @@ func refresh() -> void:
             tip.append("After the landing, hired labour is cheaper where a supplied defense protects, but scarcer each year")
         if int(def["upkeep_per_day"]) > 0:
             tip.append("Upkeep %s a day (%s when idle)" % [Style.money(int(def["upkeep_per_day"])), Style.money(int(round(float(def["upkeep_per_day"]) * idle)))])
+        var kind_at: int = tip.size()
         if def["kind"] == "wall":
             tip.append("Creatures walk round it, and break through only if there is no way round")
             tip.append("%d health. Mends %d a day when nothing hits it, for free. No crew, no upkeep" % [int(def["health"]), int(def["mend_per_day"])])
@@ -196,8 +198,8 @@ func refresh() -> void:
             tip.append("One tile of railway. Lay tiles edge to edge from a gate on the map edge, past a warehouse: an open line raises the shipping limit")
             tip.append("Drag to lay several. Damaged or missing track breaks the line")
         elif def["kind"] == "defense":
-            tip.append("Fires at the nearest creature within %d tiles: %d damage a day" % [int(def["range"]), int(def["damage"])])
-            tip.append("Uses %s on each day it fires. With none, it does not fire" % Style.items_text(def.get("ammo", {}), res))
+            tip.append("Fires at the nearest creature within %d tiles: %d damage a day, using %s" % [int(def["range"]), int(def["damage"]), Style.items_text(def.get("ammo", {}), res)])
+            tip.append("Uses its ammunition only on days it fires. With none, it does not fire")
             tip.append("%d health. Keeps firing while damaged" % int(def.get("health", 150)))
             tip.append("Goes on free ground, where the creatures will come")
         elif def["kind"] == "shelter":
@@ -211,8 +213,8 @@ func refresh() -> void:
                 tip.append("Upgrade once built: %s, keeps %d food, spoils %s%% a day" % [str(u["name"]), int(u["food_capacity"]), str(snappedf(float(u["spoil_per_day"]) * 100.0, 0.01))])
             tip.append("Goes on free ground")
         elif def["kind"] == "light":
-            tip.append("Lights every defense within %d tiles, so they aim as well at night as by day" % int(def["range"]))
-            tip.append("Without light, defenses hit up to %d%% less. Burns %s a night" % [int(round(float(state.data["crisis"].get("darkness", {}).get("max_penalty", 0.0)) * 100.0)), Style.items_text(def.get("supplies", {}), res)])
+            tip.append("Lights every defense within %d tiles at night, burning %s a night" % [int(def["range"]), Style.items_text(def.get("supplies", {}), res)])
+            tip.append("Lit defenses aim as well at night as by day; unlit ones hit up to %d%% less. Only lit ground shows the creatures" % int(round(float(state.data["crisis"].get("darkness", {}).get("max_penalty", 0.0)) * 100.0)))
             tip.append("%d health. Goes on free ground" % int(def.get("health", 120)))
         elif def["kind"] == "storage":
             tip.append("Adds room for %d more units of any goods" % int(def["capacity"]))
@@ -232,7 +234,18 @@ func refresh() -> void:
             tip.append("Goes on free ground")
         if def.get("placeholder", false):
             tip.append("(placeholder numbers, to be confirmed)")
-        b.tooltip_text = "\n".join(tip)
+        # Short: name and price (money or goods, as the tabs say), upkeep, and what it does.
+        var price: String = goods_short(need) if goods and not need.is_empty() else Style.money0(cost)
+        if def["kind"] == "extractor":
+            price += " + land" if not goods else " + land in money"
+        var brief: Array = ["%s: %s" % [str(def["name"]), price]]
+        if int(def["upkeep_per_day"]) > 0:
+            brief.append("Upkeep %s a day (%s when idle)" % [Style.money(int(def["upkeep_per_day"])), Style.money(int(round(float(def["upkeep_per_day"]) * idle)))])
+        if kind_at < tip.size():
+            brief.append(str(tip[kind_at]))
+        if goods and not short.is_empty():
+            brief.append("Short of: " + Style.items_text(short, res))
+        Tips.set_tip(b, "\n".join(brief), "\n".join(tip))
         var can: bool = short.is_empty() if goods else cost <= state.money_cents
         b.add_theme_color_override("font_color", Style.INK if can else Style.BAD_TEXT)
         b.add_theme_color_override("font_hover_color", Style.INK if can else Style.BAD_TEXT)

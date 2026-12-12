@@ -601,6 +601,30 @@ func _initialize() -> void:
     scene.settings.log_layout = {}
     scene.settings.save_to()
 
+    print("Short tooltips, Tab for more")
+    var Tips = load("res://ui/tips.gd")
+    Tips.detailed = false
+    scene.set_pay("money")
+    scene.build_bar.refresh()
+    var mine_b: Button = scene.build_bar.buttons["coal_mine"]
+    var lines: PackedStringArray = mine_b.tooltip_text.split("\n")
+    check(lines.size() == 4 and lines[0].begins_with("Coal mine: $") and lines[1].begins_with("Upkeep $") and lines[2].begins_with("Makes ") and lines[3] == Tips.MORE, "a build button's tooltip is short: price, upkeep, what it does, and Tab for more (%s)" % " | ".join(lines))
+    var ev_tab := InputEventKey.new()
+    ev_tab.keycode = KEY_TAB
+    ev_tab.pressed = true
+    scene._input(ev_tab)
+    check(Tips.detailed and mine_b.tooltip_text.split("\n").size() > 6 and "Upgrades, once built" in mine_b.tooltip_text and mine_b.tooltip_text.ends_with(Tips.LESS), "Tab shows everything")
+    scene.build_bar.refresh()
+    check("Upgrades, once built" in mine_b.tooltip_text, "and stays detailed after a refresh")
+    scene._input(ev_tab)
+    check(not Tips.detailed and mine_b.tooltip_text.ends_with(Tips.MORE), "Tab again goes back to short")
+    scene.build_bar.pay = "goods"
+    scene.build_bar.refresh()
+    var first: String = mine_b.tooltip_text.split("\n")[0]
+    check(("steel" in first or "tool" in first) and "land in money" in first, "with the goods tab, the first line gives the goods price (%s)" % first)
+    scene.build_bar.pay = "money"
+    scene.build_bar.refresh()
+
     print("Company size")
     check("size x1.0" in _all_text(scene.companies_panel), "the Rivals tab shows each company's size")
 

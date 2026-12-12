@@ -38,6 +38,7 @@ const Chimneys = preload("res://ui/chimneys.gd")
 const Fires = preload("res://ui/fires.gd")
 const Sweep = preload("res://ui/sweep.gd")
 const DeskLamp = preload("res://ui/desk_lamp.gd")
+const Tips = preload("res://ui/tips.gd")
 const PerfMeter = preload("res://ui/perf_meter.gd")
 
 const SPEEDS := [1, 2, 4]
@@ -669,6 +670,13 @@ func _process(delta: float) -> void:
         advanced = true
     if advanced:
         refresh_all()
+
+
+## Tab switches every tooltip between short and full (caught here, before it moves the keyboard focus).
+func _input(event: InputEvent) -> void:
+    if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_TAB and not menu.visible:
+        Tips.toggle(get_tree())
+        get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:

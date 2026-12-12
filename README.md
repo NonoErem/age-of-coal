@@ -35,7 +35,7 @@ You start with $10,000, some coal, iron ore, steel and tools, and a map of depos
 - Take **contracts** for a premium over the market, set **standing orders** and **rules** so the routine runs itself, and keep an eye on the **time bar**.
 - At day 330 the news arrives. From then on the game is about surviving: defenses, munitions, searchlights, shelters, food and a store that keeps working.
 
-Keys: **Space** pause, **1 / 2 / 3** speed, **N** next day, **Esc** stop placing or open the menu, **C** show the reach of defenses, **X** show problems, **F** fold the side panels,
+Keys: **Tab** short or full tooltips, **Space** pause, **1 / 2 / 3** speed, **N** next day, **Esc** stop placing or open the menu, **C** show the reach of defenses, **X** show problems, **F** fold the side panels,
 **P** stop or restart the selected building, **+ / -** zoom, **0** fit the map, arrow keys move the map. Right-click cancels placing; right or middle drag moves the map.
 
 ## The game
@@ -168,6 +168,7 @@ without it the news comes as a telegram.
 - **Menu:** three save slots and an autosave every 10 days (each asks before overwriting or discarding progress; damaged or old saves are listed with the reason and never crash the game), plus the settings:
   window size (1280 x 720 up to fullscreen; a window too big for the screen shrinks to fit), text size (100 / 125 / 150%), night darkness (100 / 75 / 50 / 25%), chimney smoke, searchlight sweep, desk lamp, **fps and lag spikes**, and the sound sliders (master, ambience, effects, interface; mute in the background).
   Settings are saved in `settings.json`.
+- **Tooltips** are short by default (for a building: its price in money or goods, upkeep and what it does). **Tab** shows the full ones everywhere; Tab again goes back.
 - **Show fps and lag spikes** (off by default): a readout top left with frames a second, the longest frame of the last 10 seconds and the number of spikes.
 
 ![The Production tab](docs/production_two_totals.png)

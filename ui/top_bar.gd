@@ -1,6 +1,7 @@
 extends PanelContainer
 ## Day, cash, upkeep and the time controls.
 
+const Tips = preload("res://ui/tips.gd")
 const Style = preload("res://ui/style.gd")
 const DayClock = preload("res://ui/day_clock.gd")
 const Production = preload("res://sim/production.gd")
@@ -134,7 +135,8 @@ func refresh(running: bool, speed: int) -> void:
     else:
         tip.append("Your people: none yet. Refugees come to your shelters once the creatures land.")
     tip.append("Food: %d of %d in granaries%s." % [state.food_stored(), state.food_capacity(), (", %s a day eaten" % str(snappedf(People.daily_ration(state), 0.1))) if state.people > 0 else ""])
-    people_label.tooltip_text = "\n".join(tip)
+    var brief: Array = [str(tip[1]), str(tip[tip.size() - 1])]
+    Tips.set_tip(people_label, "\n".join(brief), "\n".join(tip))
     var used: int = state.stored_units()
     var cap: int = state.capacity()
     storage_label.text = "Store %d/%d" % [used, cap]
