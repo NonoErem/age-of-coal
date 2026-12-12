@@ -23,6 +23,8 @@ var big_chart
 var qty_box: SpinBox
 var buy_preview: Label
 var sell_preview: Label
+var max_buy_button: Button
+var max_sell_button: Button
 var buy_button: Button
 var sell_button: Button
 
@@ -72,6 +74,9 @@ func setup(p_state) -> void:
     qty_box.value = 10
     qty_box.custom_minimum_size = Vector2(86, 0)
     qty_box.value_changed.connect(func(_v: float) -> void: _update_preview())
+    # The preview follows the box as you type, before Enter.
+    Style.watch_typing(qty_box)
+    qty_box.get_line_edit().text_changed.connect(func(_t: String) -> void: _update_preview())
     trade.add_child(qty_box)
     for n in [1, 10, 50, 100]:
         var q := Button.new()
@@ -90,13 +95,13 @@ func setup(p_state) -> void:
     trade.add_child(sell_button)
 
     buy_preview = Label.new()
-    buy_preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    buy_preview.add_theme_font_size_override("font_size", 12)
-    box.add_child(buy_preview)
+    max_buy_button = Button.new()
+    max_buy_button.pressed.connect(func() -> void: _set_qty(max_buy()))
+    box.add_child(_preview_row(buy_preview, max_buy_button, "Put the most you can buy now in the box: limited by cash, room and today's shipping"))
     sell_preview = Label.new()
-    sell_preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    sell_preview.add_theme_font_size_override("font_size", 12)
-    box.add_child(sell_preview)
+    max_sell_button = Button.new()
+    max_sell_button.pressed.connect(func() -> void: _set_qty(max_sell()))
+    box.add_child(_preview_row(sell_preview, max_sell_button, "Put the most you can sell now in the box: limited by your stock and today's shipping"))
     refresh()
 
 
@@ -226,9 +231,69 @@ func _event_line(e: Dictionary, status: String, id: String) -> String:
     return "%s: %+d%%, starts day %d" % [str(def["name"]), pct, int(e["start_day"])]
 
 
+func _preview_row(l: Label, b: Button, tip: String) -> HBoxContainer:
+    var row := HBoxContainer.new()
+    row.add_theme_constant_override("separation", 6)
+    l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    l.add_theme_font_size_override("font_size", 12)
+    l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    row.add_child(l)
+    b.add_theme_font_size_override("font_size", 12)
+    b.custom_minimum_size = Vector2(84, 0)
+    b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    b.tooltip_text = tip
+    row.add_child(b)
+    return row
+
+
+## The quantity in the box, even before Enter. At least 1.
+func typed_qty() -> int:
+    return Style.typed(qty_box)
+
+
+func _set_qty(n: int) -> void:
+    if n <= 0:
+        return
+    qty_box.value = n
+    _update_preview()
+
+
+## The most of the selected good you could buy right now: cash, room and today's shipping allow it.
+func max_buy() -> int:
+    var id: String = selected_id
+    var n: int = mini(state.room_for(id), int(qty_box.max_value))
+    var ship: int = state.market.trade_room(id)
+    if ship >= 0:
+        n = mini(n, ship)
+    if n <= 0 or state.money_cents <= 0:
+        return 0
+    var lo: int = 0
+    var hi: int = n
+    while lo < hi:
+        var mid: int = (lo + hi + 1) / 2
+        if state.market.quote_buy(id, mid) <= state.money_cents:
+            lo = mid
+        else:
+            hi = mid - 1
+    return lo
+
+
+## The most of the selected good you could sell right now: your stock and today's shipping.
+func max_sell() -> int:
+    var n: int = mini(state.stock(selected_id), int(qty_box.max_value))
+    var ship: int = state.market.trade_room(selected_id)
+    return mini(n, ship) if ship >= 0 else n
+
+
 func _update_preview() -> void:
     var id: String = selected_id
-    var qty: int = int(qty_box.value)
+    var qty: int = typed_qty()
+    var mb: int = max_buy()
+    var ms: int = max_sell()
+    max_buy_button.text = "Max buy %d" % mb
+    max_buy_button.disabled = mb <= 0
+    max_sell_button.text = "Max sell %d" % ms
+    max_sell_button.disabled = ms <= 0
     var m = state.market
     var p0: float = float(m.pressure[id])
 
@@ -264,7 +329,7 @@ func _update_preview() -> void:
 
 
 func _on_buy() -> void:
-    var qty: int = int(qty_box.value)
+    var qty: int = typed_qty()
     var r: Dictionary = state.buy(selected_id, qty)
     if r["ok"]:
         traded.emit()
@@ -275,7 +340,7 @@ func _on_buy() -> void:
 
 
 func _on_sell() -> void:
-    var qty: int = int(qty_box.value)
+    var qty: int = typed_qty()
     var r: Dictionary = state.sell(selected_id, qty)
     if r["ok"]:
         traded.emit()

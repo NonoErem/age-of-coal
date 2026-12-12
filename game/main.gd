@@ -68,6 +68,7 @@ var chimneys
 var fires
 var sweep
 var desk_lamp
+var log_layer   # where the log floats when detached
 var perf_meter
 var map_view
 var inspector
@@ -215,7 +216,7 @@ func _build_ui() -> void:
 
     event_log = EventLog.new()
     event_log.setup()
-    root.add_child(event_log)
+    event_log.place(root, null)
     _fit_side_panel()
     map_view.fold_toggled.connect(set_folded)
     folded = false
@@ -239,6 +240,17 @@ func _build_ui() -> void:
     fires = Fires.new()
     fires.setup(state, map_view)
     add_child(fires)
+    # The log floats here when detached: above the night and the map's lights, below the menu and telegrams.
+    log_layer = Control.new()
+    log_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+    log_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(log_layer)
+    event_log.place(root, log_layer)
+    event_log.layout_changed.connect(func(l: Dictionary) -> void:
+        settings.log_layout = l
+        settings.save_to())
+    if not settings.log_layout.is_empty():
+        event_log.apply_layout.call_deferred(settings.log_layout)
     # The desk lamp lights the interface only (the map is a hole in it); the menu and telegrams are above it, bright.
     desk_lamp = DeskLamp.new()
     desk_lamp.enabled = settings.lamp

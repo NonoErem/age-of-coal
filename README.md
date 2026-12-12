@@ -88,7 +88,7 @@ A mine's land is always bought with money. Choose with the two tabs above the bu
 ### The market
 
 - Thirteen goods (coal to machinery, munitions and food), each with a base price, a spread, a fee and a depth. Your trades move the price in proportion to **your share of that market**: a new company barely dents prices; producing a lot makes you matter.
-  Impact runs from 5% strength (no share) to 100% (a 25% share). The Market tab shows your share and the preview shows the real cost before you commit.
+  Impact runs from 5% strength (no share) to 100% (a 25% share). The Market tab shows your share, and the preview shows the real cost as you type, before you commit. **Max buy** and **Max sell** fill in the most that cash, room, stock and today's shipping allow.
 - **Market events** (`events.json`): about one every 12 days, announced 3 to 8 days ahead. Prices drift part of the way during the announcement, so buying ahead only pays if you act at once.
   Events on the same good multiply. Crashing events get likelier the bigger your share. No contract offers are made for goods an event is distorting.
 - Prices follow a seeded random stream: the same seed and the same commands give the same game.
@@ -118,6 +118,7 @@ A **Shallow survey** ($1,200) or **Deep survey** ($3,500) reveals a 7 x 7 area a
 - **Standing orders** (Orders tab): sell or buy a fixed amount every day for up to 120 days, with an optional price limit (at most 6 at once, 500 units a day each).
 - **Rules** (Rules view): *keep at least N* buys what is missing; *sell what is over N* sells the excess. Price limits, daily caps, a cash floor for keep rules, pause and resume. They never take you into debt or overfill the store.
   A keep level above a sell level for the same good would lose the spread every day, so it is refused (the churn guard).
+- A rule's level can be changed in place on its card (type the new number, then Set or Enter); what it has done so far is kept, and the churn guard still applies.
 - Both trade through the normal market and share the day's shipping allowance with your hand trades. They run at dawn.
 
 ### Order of a day
@@ -162,6 +163,7 @@ without it the news comes as a telegram.
 
 - **Top bar:** day, cash, daily upkeep, store, workers, play/pause, a 24-hour clock, speed 1x/2x/4x, next day, menu. The time bar below shows the phase, the timeline and the threat.
 - **Tabs:** *Market* (prices, 120-day charts, trading with a cost preview), *Production* (what needs attention, the day's stock changes made / used / traded with how long each stock lasts, workers, and the buildings by kind), *Contracts*, *Orders*, *Rivals*, *News*.
+- **Log:** docked under the map, drag its title bar to change its height. **Detach** floats it over the screen: drag the title bar to move it, the corner to resize it, **Dock** to put it back. Its place is remembered.
 - **Map:** click to inspect; **Cover**, **Problems** and **Fold** buttons; zoom with the wheel; an overview map when the map does not fit; build mode lights the legal tiles and says why a tile is refused.
 - **Menu:** three save slots and an autosave every 10 days (each asks before overwriting or discarding progress; damaged or old saves are listed with the reason and never crash the game), plus the settings:
   window size (1280 x 720 up to fullscreen; a window too big for the screen shrinks to fit), text size (100 / 125 / 150%), night darkness (100 / 75 / 50 / 25%), chimney smoke, searchlight sweep, desk lamp, **fps and lag spikes**, and the sound sliders (master, ambience, effects, interface; mute in the background).

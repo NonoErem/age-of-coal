@@ -94,6 +94,22 @@ static func icon_rect(tex: Texture2D, px: int, fallback: Color = Color("6e655a")
 
 # ---------- styling ----------
 
+## A number box whose typed text counts before Enter: typed(b) gives what is typed (clamped to the box's range),
+## or the box's value when nothing is being typed. Call watch_typing once on the box.
+static func watch_typing(b: SpinBox) -> void:
+    b.get_line_edit().text_changed.connect(func(t: String) -> void: b.set_meta("typed", t))
+    b.value_changed.connect(func(_v: float) -> void:
+        if b.has_meta("typed"):
+            b.remove_meta("typed"))
+
+
+static func typed(b: SpinBox) -> int:
+    var t: String = str(b.get_meta("typed", "")).strip_edges().replace(",", "")
+    if not t.is_valid_int():
+        return int(b.value)
+    return clampi(int(t), int(b.min_value), int(b.max_value))
+
+
 static func box(bg: Color, border: Color = INK, border_w: int = 1, radius: int = 3, pad: int = 6) -> StyleBoxFlat:
     var sb := StyleBoxFlat.new()
     sb.bg_color = bg

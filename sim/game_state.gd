@@ -678,6 +678,10 @@ func add_rule(resource: String, kind: String, level: int, limit_cents: int = 0, 
     return Rules.create(self, resource, kind, level, limit_cents, per_day, min_cash_cents)
 
 
+func set_rule_level(id: int, level: int) -> Dictionary:
+    return Rules.set_level(self, id, level)
+
+
 func delete_rule(id: int) -> Dictionary:
     return Rules.delete(self, id)
 

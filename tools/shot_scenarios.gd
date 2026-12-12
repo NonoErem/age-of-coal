@@ -352,7 +352,7 @@ func run(scene: Control, name: String) -> void:
             scene.rules_panel.kind_pick.select(1)
             scene.rules_panel.res_pick.select(scene.rules_panel.resource_ids.find("copper_ore"))
             scene.refresh_all()
-        "play", "production", "contracts", "menu", "news", "newsmarket", "orders", "companies", "rivalmarket":
+        "play", "log_detached", "market_trade", "production", "contracts", "menu", "news", "newsmarket", "orders", "companies", "rivalmarket":
             s.money_cents = 6000000
             var coal: Vector2i = _find(s, "coal", 1.0)
             var iron: Vector2i = _find(s, "iron_ore", 1.0)
@@ -385,6 +385,19 @@ func run(scene: Control, name: String) -> void:
             scene.select_tile(11, 9)
             scene.market_panel.select_resource("coal")
             scene.refresh_all()
+            if name == "market_trade":
+                s.inventory["coal"] = 60
+                scene.refresh_all()
+                scene.market_panel.qty_box.get_line_edit().text = "35"
+                scene.market_panel.qty_box.get_line_edit().text_changed.emit("35")
+                scene.market_panel.big_chart.visible = false
+                scene.market_panel.detail_event.visible = false
+                for _f in 3:
+                    await scene.get_tree().process_frame
+                scene.market_panel.ensure_control_visible(scene.market_panel.max_sell_button)
+            if name == "log_detached":
+                scene.event_log.float_rect = Rect2(330, 330, 420, 190)
+                scene.event_log.set_detached(true, false)
             if name == "production":
                 scene.tabs.current_tab = 1
             if name == "contracts":

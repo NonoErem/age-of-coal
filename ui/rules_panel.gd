@@ -55,6 +55,8 @@ func setup(p_state) -> void:
     level_box.value = 100
     level_box.custom_minimum_size = Vector2(90, 0)
     level_box.value_changed.connect(func(_v: float) -> void: _update_preview())
+    Style.watch_typing(level_box)
+    level_box.get_line_edit().text_changed.connect(func(_t: String) -> void: _update_preview())
     row1.add_child(level_box)
     res_pick = OptionButton.new()
     res_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -76,6 +78,8 @@ func setup(p_state) -> void:
     per_day_box.custom_minimum_size = Vector2(90, 0)
     per_day_box.tooltip_text = "The most units the rule will trade in one day."
     per_day_box.value_changed.connect(func(_v: float) -> void: _update_preview())
+    Style.watch_typing(per_day_box)
+    per_day_box.get_line_edit().text_changed.connect(func(_t: String) -> void: _update_preview())
     row2.add_child(per_day_box)
     row2.add_child(_inline("units a day"))
 
@@ -143,6 +147,11 @@ func _inline(text: String) -> Label:
     return l
 
 
+## The number typed in a box, even before Enter.
+static func _typed(b: SpinBox) -> int:
+    return Style.typed(b)
+
+
 func kind() -> String:
     return "keep" if kind_pick.selected == 0 else "sell_above"
 
@@ -161,11 +170,21 @@ func _cents(b: SpinBox) -> int:
 
 func add_pressed() -> void:
     var keep: bool = kind() == "keep"
-    var r: Dictionary = state.add_rule(resource_id(), kind(), int(level_box.value), _cents(limit_box), int(per_day_box.value), _cents(cash_box) if keep else 0)
+    var r: Dictionary = state.add_rule(resource_id(), kind(), _typed(level_box), _cents(limit_box), _typed(per_day_box), _cents(cash_box) if keep else 0)
     if r["ok"]:
-        message.emit("Rule added: %s." % _describe(kind(), resource_id(), int(level_box.value)), "good")
+        message.emit("Rule added: %s." % _describe(kind(), resource_id(), _typed(level_box)), "good")
     else:
         message.emit("Cannot add the rule: %s" % Rules.reason_text(str(r["reason"])), "warn")
+    changed.emit()
+
+
+func set_level(id: int, level: int) -> void:
+    var r: Dictionary = state.set_rule_level(id, level)
+    if r["ok"]:
+        var rule: Dictionary = Rules.find(state, id)
+        message.emit("Rule changed: %s." % _describe(str(rule["kind"]), str(rule["resource"]), level), "info")
+    else:
+        message.emit("Cannot change the rule: %s" % Rules.reason_text(str(r["reason"])), "warn")
     changed.emit()
 
 
@@ -198,7 +217,7 @@ func _describe(k: String, res_id: String, level: int) -> String:
 func _update_preview() -> void:
     var keep: bool = kind() == "keep"
     var id: String = resource_id()
-    var level: int = int(level_box.value)
+    var level: int = _typed(level_box)
     cash_row.visible = keep
     limit_label.text = "Only if the average price is at most:" if keep else "Only if the average price is at least:"
     var lines: Array = ["Every day: %s." % _sentence(_describe(kind(), id, level))]
@@ -207,7 +226,7 @@ func _update_preview() -> void:
     var note: String = ""
     if keep:
         if held < level:
-            var n: int = mini(level - held, int(per_day_box.value))
+            var n: int = mini(level - held, _typed(per_day_box))
             note = "You hold %d. It would buy %d today for about %s." % [held, n, Style.money0(state.market.quote_buy(id, n))]
         else:
             note = "You hold %d: nothing to buy today." % held
@@ -216,7 +235,7 @@ func _update_preview() -> void:
             warn = true
     else:
         if held > level:
-            var n2: int = mini(held - level, int(per_day_box.value))
+            var n2: int = mini(held - level, _typed(per_day_box))
             note = "You hold %d. It would sell %d today for about %s." % [held, n2, Style.money0(state.market.quote_sell(id, n2))]
         else:
             note = "You hold %d: nothing to sell today." % held
@@ -263,9 +282,34 @@ func _card(r: Dictionary) -> Control:
     var head := HBoxContainer.new()
     head.add_theme_constant_override("separation", 6)
     head.add_child(Style.icon_rect(ArtLibrary.resource_icon(res_id, 22), 22, Color.html(str(state.data["resources"][res_id]["color"]))))
-    var title: Label = _label(_sentence(_describe(str(r["kind"]), res_id, int(r["level"]))) + (" (paused)" if paused else ""), 14, Style.INK_SOFT if paused else Style.INK)
+    # The level can be changed in place: "Keep at least [100] coal", then Set (or Enter).
+    var level: int = int(r["level"])
+    var tint: Color = Style.INK_SOFT if paused else Style.INK
+    head.add_child(_label("Keep at least" if keep else "Sell what is over", 14, tint))
+    var lv := SpinBox.new()
+    lv.min_value = 1 if keep else 0
+    lv.max_value = int(Rules.settings(state)["max_level"])
+    lv.value = level
+    lv.custom_minimum_size = Vector2(84, 0)
+    lv.tooltip_text = "Change the level, then Set or Enter. What the rule has done so far is kept."
+    head.add_child(lv)
+    var title: Label = _label(_res_name(res_id) + (" (paused)" if paused else ""), 14, tint)
     title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     head.add_child(title)
+    var set_b := Button.new()
+    set_b.text = "Set"
+    set_b.disabled = true
+    set_b.tooltip_text = "Apply the new level"
+    var apply := func() -> void:
+        var n: int = _typed(lv)
+        if n != level:
+            set_level(id, n)
+    Style.watch_typing(lv)
+    lv.get_line_edit().text_changed.connect(func(_t: String) -> void: set_b.disabled = _typed(lv) == level)
+    lv.value_changed.connect(func(v: float) -> void: set_b.disabled = int(v) == level)
+    lv.get_line_edit().text_submitted.connect(func(_t: String) -> void: apply.call())
+    set_b.pressed.connect(apply)
+    head.add_child(set_b)
     var pause_button := Button.new()
     pause_button.text = "Resume" if paused else "Pause"
     pause_button.pressed.connect(func() -> void: toggle_pause(id, not paused))

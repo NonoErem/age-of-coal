@@ -80,6 +80,24 @@ static func create(state, resource: String, kind: String, level: int, limit_cent
     return {"ok": true, "id": int(rule["id"])}
 
 
+## Change a rule's stock level in place (what it has done so far is kept). Refused like a new rule would be:
+## outside the allowed levels, or clashing with a running rule for the same good.
+static func set_level(state, id: int, level: int) -> Dictionary:
+    var r: Dictionary = find(state, id)
+    if r.is_empty():
+        return {"ok": false, "reason": "unknown_rule"}
+    if level < 0 or level > int(settings(state)["max_level"]) or (str(r["kind"]) == "keep" and level < 1):
+        return {"ok": false, "reason": "invalid_level"}
+    if not bool(r["paused"]):
+        var clash: Dictionary = _conflict(state, str(r["resource"]), str(r["kind"]), level, id)
+        if not clash.is_empty():
+            return {"ok": false, "reason": "conflict", "id": int(clash["id"]), "level": int(clash["level"]), "kind": str(clash["kind"])}
+    r["level"] = level
+    r["last_result"] = ""
+    r["notified"] = ""
+    return {"ok": true}
+
+
 static func delete(state, id: int) -> Dictionary:
     var r: Dictionary = find(state, id)
     if r.is_empty():

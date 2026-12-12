@@ -296,6 +296,17 @@ func test_abuse() -> void:
     g2.add_rule("steel", "sell_above", 0)
     g2.advance_day()
     check(g2.stock("steel") == 0 and g2.money_cents < start, "buying and then selling the same goods through rules loses the spread and fee")
+    # Changing a rule's level in place.
+    var ge = new_game()
+    ge.add_rule("coal", "keep", 100)
+    ge.add_rule("coal", "sell_above", 200)
+    var kid: int = int(ge.rules[0]["id"])
+    check(ge.set_rule_level(kid, 150)["ok"] and int(ge.rules[0]["level"]) == 150, "a keep rule's level can be changed in place")
+    check(str(ge.set_rule_level(kid, 250)["reason"]) == "conflict" and int(ge.rules[0]["level"]) == 150, "but not above the sell rule's level (the churn guard)")
+    check(str(ge.set_rule_level(kid, 0)["reason"]) == "invalid_level", "and a keep level cannot be 0")
+    check(str(ge.set_rule_level(int(ge.rules[1]["id"]), 0)["reason"]) == "conflict", "nor the sell level below the keep level")
+    ge.delete_rule(int(ge.rules[1]["id"]))
+    check(ge.set_rule_level(kid, 250)["ok"], "and once the clash is gone, the keep level can rise")
     # 3. A rule cannot spend money you do not have, nor push it below the floor.
     var g3 = new_game()
     g3.money_cents = 1000

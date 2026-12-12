@@ -19,6 +19,16 @@ func clean_test_dir() -> void:
 
 
 ## All the text shown in a panel, to look for words.
+func _find_spin(n: Node) -> SpinBox:
+    for c in n.get_children():
+        if c is SpinBox:
+            return c
+        var f: SpinBox = _find_spin(c)
+        if f != null:
+            return f
+    return null
+
+
 func _all_text(node: Node) -> String:
     var out: String = ""
     if node is Label:
@@ -483,7 +493,16 @@ func _initialize() -> void:
     rp.level_box.value = 100
     rp.add_pressed()
     check(s.rules.size() == 1 and "Rule added" in scene.event_log.text.get_parsed_text(), "adding a keep rule works and is logged")
-    check("Rules (1 of 12)" in rp.list_heading.text and "Keep at least 100 coal" in _all_text(rp), "it is listed in plain words")
+    check("Rules (1 of 12)" in rp.list_heading.text and "Keep at least" in _all_text(rp) and "coal" in _all_text(rp), "it is listed in plain words")
+    # Its level can be changed in place.
+    var card_box: SpinBox = _find_spin(rp.list_box)
+    check(card_box != null and int(card_box.value) == 100, "the card shows the level in a box")
+    card_box.get_line_edit().text = "140"
+    card_box.get_line_edit().text_changed.emit("140")
+    card_box.get_line_edit().text_submitted.emit("140")
+    check(s.rules.size() == 1 and int(s.rules[0]["level"]) == 140 and "Rule changed: keep at least 140 coal" in scene.event_log.text.get_parsed_text(), "typing a new level and Enter changes the rule without redoing it")
+    rp.set_level(int(s.rules[0]["id"]), 100)
+    check(int(s.rules[0]["level"]) == 100, "(and back to 100)")
     rp.kind_pick.select(1)
     rp.level_box.value = 50
     rp._update_preview()
@@ -511,6 +530,73 @@ func _initialize() -> void:
     s.advance_day()
     scene._after_day()
     check("Your rule to keep coal in stock" in scene.event_log.text.get_parsed_text(), "a rule that cannot pay says so in the log")
+
+    print("Market: live preview and Max")
+    s.inventory["coal"] = 40
+    scene.market_panel.select_resource("coal")
+    var le: LineEdit = scene.market_panel.qty_box.get_line_edit()
+    le.text = "7"
+    le.text_changed.emit("7")
+    check("Sell 7" in scene.market_panel.sell_preview.text and "Buy 7" in scene.market_panel.buy_preview.text, "the cost updates as you type, before Enter")
+    var before_coal: int = s.stock("coal")
+    scene.market_panel._on_sell()
+    check(s.stock("coal") == before_coal - 7, "and Sell uses the typed number")
+    var ms: int = scene.market_panel.max_sell()
+    var ship_left: int = s.market.trade_room("coal")
+    check(ms == (s.stock("coal") if ship_left < 0 else mini(s.stock("coal"), ship_left)) and ("Max sell %d" % ms) == scene.market_panel.max_sell_button.text, "Max sell is your stock (or today's shipping, if less)")
+    scene.market_panel.max_sell_button.pressed.emit()
+    check(scene.market_panel.typed_qty() == ms and not scene.market_panel.sell_button.disabled, "it fills the box with that amount")
+    var mb: int = scene.market_panel.max_buy()
+    var m2 = s.market
+    var fits: bool = mb == 0 or (m2.quote_buy("coal", mb) <= s.money_cents and mb <= s.room_for("coal"))
+    var room_cap: int = mini(s.room_for("coal"), m2.trade_room("coal") if m2.trade_room("coal") >= 0 else 999999)
+    var tight: bool = mb >= room_cap or m2.quote_buy("coal", mb + 1) > s.money_cents
+    check(fits and tight, "Max buy is the most your cash, room and shipping allow (%d)" % mb)
+    if mb > 0:
+        scene.market_panel.max_buy_button.pressed.emit()
+        check(not scene.market_panel.buy_button.disabled, "and that amount can be bought")
+
+    print("The log, docked and detached")
+    var lg = scene.event_log
+    check(lg.get_parent() != scene.log_layer and not lg.detached, "the log starts docked under the map")
+    var h0: float = lg.custom_minimum_size.y
+    var press := InputEventMouseButton.new()
+    press.button_index = MOUSE_BUTTON_LEFT
+    press.pressed = true
+    press.global_position = Vector2(300, 600)
+    lg._title_input(press)
+    var mv2 := InputEventMouseMotion.new()
+    mv2.global_position = Vector2(300, 520)
+    lg._title_input(mv2)
+    press.pressed = false
+    lg._title_input(press)
+    check(lg.custom_minimum_size.y == h0 + 80.0 and scene.settings.log_layout.get("height", 0.0) == h0 + 80.0, "dragging its title bar up makes it taller, and the height is saved")
+    lg.detach_button.pressed.emit()
+    check(lg.detached and lg.get_parent() == scene.log_layer and lg.grip.visible and lg.detach_button.text == "Dock", "Detach floats it over the screen")
+    check(scene.log_layer.get_index() < scene.menu.get_index() and scene.log_layer.get_index() > scene.night.get_index(), "above the night, below the menu")
+    var r0: Rect2 = lg.float_rect
+    press.pressed = true
+    press.global_position = Vector2(100, 100)
+    lg._title_input(press)
+    mv2.global_position = Vector2(150, 130)
+    lg._title_input(mv2)
+    press.pressed = false
+    lg._title_input(press)
+    check(lg.position == r0.position + Vector2(50, 30), "dragging the title bar moves it")
+    press.pressed = true
+    lg._grip_input(press)
+    mv2.global_position = Vector2(220, 190)
+    lg._grip_input(mv2)
+    press.pressed = false
+    lg._grip_input(press)
+    check(lg.size == r0.size + Vector2(120, 90) and bool(scene.settings.log_layout.get("detached", false)), "the corner grip resizes it, and the layout is saved")
+    lg.add("still logging", "info", 1)
+    check("still logging" in lg.text.get_parsed_text(), "it keeps logging while detached")
+    lg.detach_button.pressed.emit()
+    check(not lg.detached and lg.get_parent() != scene.log_layer and lg.custom_minimum_size.y == h0 + 80.0, "Dock puts it back, at its docked height")
+    lg.apply_layout({"height": h0})
+    scene.settings.log_layout = {}
+    scene.settings.save_to()
 
     print("Company size")
     check("size x1.0" in _all_text(scene.companies_panel), "the Rivals tab shows each company's size")
