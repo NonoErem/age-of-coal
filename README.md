@@ -1,6 +1,6 @@
 # Iron and Coal
 
-*Version 1.0*
+*Version 1.1*
 
 A 2D resource and factory management game for the PC, in Godot 4.3 (GDScript). You run an industrial company from 1 January 1925:
 dig coal and ore, smelt steel, trade on a live market, outwit rival firms, and then, about a year in, hold on while the world ends.
@@ -18,7 +18,7 @@ Strange objects fall from the sky, creatures land at the edge of your map, and t
 6. [The interface and settings](#the-interface-and-settings)
 7. [The look and the sound](#the-look-and-the-sound)
 8. [For developers](#for-developers)
-9. [Release notes for 1.0](#release-notes-for-10)
+9. [Release notes](#release-notes)
 10. [Not built yet](#not-built-yet)
 
 ## Run it
@@ -223,9 +223,18 @@ If a script error leaves a test hanging, wrap it in `timeout`. `tests/*_probe.gd
 Found with the lag-spike readout and the probe: finding a building by tile is indexed; the safety of a tile is one cached map; the Production and Rivals panels are rebuilt only while shown; the Production list has one row per kind of building;
 the mouse moving across the map redraws only a thin hover layer, not the map; staffing and upkeep take the safety map once per pass. On the 380-building probe base, selecting a tile costs about 2 ms, placing a building about 40 ms, staffing every crew about 5 ms, and the mouse nothing beyond an idle frame (software rendering, so real machines are faster).
 
-## Release notes for 1.0
+## Release notes
 
-Everything in this document is in 1.0. The last stretch before it added:
+### 1.1
+
+- **Short tooltips:** price, upkeep and what a building does; **Tab** shows the full ones, Tab again goes back.
+- **Rules:** change a rule's level in place on its card, without deleting and redoing it.
+- **Market:** **Max buy** and **Max sell** fill in the most you can trade now, and the cost preview follows the box as you type.
+- **The log** can be resized, or detached to float, move and resize anywhere on screen; its place is remembered.
+
+### 1.0
+
+The last stretch before 1.0 added:
 
 - **The story:** newspaper front pages for the warning, the landing and the collapse.
 - **The open country:** a map of 44 x 28 with two deposit-free tiles all round, where creatures spawn and nothing can be built.
